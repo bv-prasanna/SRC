@@ -17,7 +17,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/003_scheme_drafts.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/004_content.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/005_standard_orders.sql
 ```
-The versioned migration runner is implemented in server/src/migrate.ts with advisory locking and a migration ledger. Current security branch adds migrations 022 (append-only audit events) and 023 (shared PostgreSQL auth throttling). Back up first, inspect the ledger and apply through npm run migrate; verify /ready after applying. A tested rollback/schema-drift process remains required before production.
+The versioned migration runner is implemented in server/src/migrate.ts with advisory locking and a migration ledger. Current security branch adds migrations 022–026 (audit events, shared rate limits, email verification, administrator MFA and CSP reports). Back up first, inspect the ledger and apply through npm run migrate; verify /ready after applying. A tested rollback/schema-drift process remains required before production.
 
 ## Current Node routes
 - GET /health
@@ -35,7 +35,10 @@ The versioned migration runner is implemented in server/src/migrate.ts with advi
 - Database-backed role checks and staff section scopes
 - AES-256-GCM PAN encryption and masked display helper
 - Razorpay raw-body webhook signature checks; standard-order capture/event reservation now atomic on the security branch
-- Shared PostgreSQL fixed-window rate limiting for auth, MFA, scheme-payment, admin and staff routes on the security branch\n- TOTP MFA for Admin/Super Admin with encrypted secrets, single-use recovery codes and staged enforcement\n- New-customer email verification with one-time expiring tokens and verification landing page\n- CSP report-only baseline with privacy-minimized API report collector
+- Shared PostgreSQL fixed-window rate limiting for auth, MFA, scheme-payment, admin and staff routes on the security branch
+- TOTP MFA for Admin/Super Admin with encrypted secrets, single-use recovery codes and staged enforcement
+- New-customer email verification with one-time expiring tokens and verification landing page
+- CSP report-only baseline with privacy-minimized API report collector
 - Append-only audit event store foundation; payment-capture audit record
 - CodeQL workflow for JavaScript/TypeScript and Java
 
