@@ -60,7 +60,7 @@ export function createApp(pool:Pick<Pool,"query">,config:{adminToken?:string;cor
  const adminMutationLimiter=postgresRateLimit(pool as Pool,{windowSeconds:900,limit:30,scope:"admin.mutation"});
  app.use("/api/admin",adminMutationLimiter);
  const recentAdminMfa=requireRecentMfa(pool as Pool);
- app.use(["/api/admin","/api/billing"],(req,res,next)=>{if(["POST","PUT","PATCH","DELETE"].includes(req.method))recentAdminMfa(req,res,next);else next()});
+ app.use(["/api/admin","/api/billing","/api/staff","/api/agent"],(req,res,next)=>{if(["POST","PUT","PATCH","DELETE"].includes(req.method))recentAdminMfa(req,res,next);else next()});
  app.use("/api/staff",postgresRateLimit(pool as Pool,{windowSeconds:900,limit:40,scope:"staff.mutation"}));
 
  const admin=requireRole(pool as Pool,["ADMIN"]);
