@@ -1,7 +1,7 @@
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
-import {rateLimit} from "express-rate-limit";
+import {postgresRateLimit} from "./rate-limit.js";
 import { z } from "zod";
 import type { Pool } from "pg";
 import { sectionsRouter } from "./sections.js";
@@ -35,7 +35,7 @@ export function createApp(pool:Pick<Pool,"query">,config:{adminToken?:string;cor
  app.post("/api/payments/webhook",express.raw({type:"application/json",limit:"128kb"}),paymentWebhook(pool as Pool));
  app.post("/api/scheme/payments/webhook",express.raw({type:"application/json",limit:"128kb"}),schemePaymentWebhook(pool as Pool));
  app.use(express.json({limit:"100kb"}));
- const authLimiter=rateLimit({windowMs:15*60*1000,limit:8,standardHeaders:"draft-7",legacyHeaders:false,message:{error:"Too many attempts. Try later."}});
+ const authLimiter=postgresRateLimit(pool as Pool,{windowSeconds:900,limit:8,scope:"auth"});
  app.use(["/api/auth/login","/api/auth/register","/api/auth/password/forgot","/api/auth/password/reset"],authLimiter);
 
  const admin=requireRole(pool as Pool,["ADMIN"]);
