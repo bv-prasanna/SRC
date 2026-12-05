@@ -9,10 +9,24 @@ const emailSchema=z.object({email:z.string().email().max(254).transform(v=>v.toL
 const resetSchema=z.object({token:z.string().regex(/^[a-f0-9]{64}$/),password:z.string().min(12).max(128)});
 const smtpAvailable=()=>!!(process.env.SMTP_HOST&&process.env.SMTP_FROM&&process.env.APP_PUBLIC_URL);
 async function sendReset(email:string,token:string){
- const host=process.env.SMTP_HOST||"",port=Number(process.env.SMTP_PORT||587);
- const transporter=nodemailer.createTransport({host,port,secure:port===465,auth:process.env.SMTP_USER&&process.env.SMTP_PASS?{user:process.env.SMTP_USER,pass:process.env.SMTP_PASS}:undefined});
- const link=(process.env.APP_PUBLIC_URL||"").replace(/\/$/,"")+"/reset.html?token="+token;
- await transporter.sendMail({from:process.env.SMTP_FROM,to:email,subject:"SRC account password reset",text:"Reset your SRC password using this link (valid for 30 minutes): "+link+"\nIf you did not request this, ignore this message."});
+ const rawBase=process.env.APP_PUBLIC_URL||"",base=rawBase.endsWith("/")?rawBase.slice(0,-1):rawBase;
+ const resetLink=base+"/reset.html?token="+encodeURIComponent(token);
+ const message={subject:"SRC account password reset",text:"Reset your SRC password using this one-time link (valid for 30 minutes): "+resetLink+"\nIf you did not request this, ignore this message."};
+ if(process.env.RESEND_API_KEY&&process.env.RESEND_FROM){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+  try{
+   const response=await fetch("https://api.resend.com/emails",{method:"POST",signal:controller.signal,
+    headers:{"Authorization":"Bearer "+process.env.RESEND_API_KEY,"Content-Type":"application/json","Idempotency-Key":"src-password-reset-"+digestToken(token)},
+    body:JSON.stringify({from:process.env.RESEND_FROM,to:[email],subject:message.subject,text:message.text})});
+   if(!response.ok)throw Error("Password reset email provider rejected message");
+   return;
+  }finally{clearTimeout(timer)}
+ }
+ const port=Number(process.env.SMTP_PORT||587);
+ const transporter=nodemailer.createTransport({host:process.env.SMTP_HOST||"",port,secure:port===465,
+  auth:process.env.SMTP_USER&&process.env.SMTP_PASS?{user:process.env.SMTP_USER,pass:process.env.SMTP_PASS}:undefined,
+  connectionTimeout:12000,greetingTimeout:12000,socketTimeout:12000});
+ await transporter.sendMail({from:process.env.SMTP_FROM,to:email,subject:message.subject,text:message.text});
 }
 export function recoveryRouter(db:Pool){
  const r=Router();
