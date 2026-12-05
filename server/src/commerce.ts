@@ -51,15 +51,16 @@ export async function releaseUninitialized(db:Pool,orderId:string){
   await c.query("UPDATE customer_orders SET status='CANCELLED' WHERE id=$1",[orderId]);await c.query("COMMIT");
  }catch(e){await c.query("ROLLBACK").catch(()=>{});throw e}finally{c.release()}
 }
-export async function captureConfirmedPayment(db:Pool,rzOrder:string,rzPayment:string,amount:number,currency:string){
- const c=await db.connect();
+export async function captureConfirmedPayment(db:Pool,rzOrder:string,rzPayment:string,amount:number,currency:string,transactionClient?:PoolClient){
+ const ownsTransaction=!transactionClient;
+ const c=transactionClient||await db.connect();
  try{
-  await c.query("BEGIN");
+  if(ownsTransaction)await c.query("BEGIN");
   const q=await c.query("SELECT id,status,amount_paise,currency,razorpay_payment_id,quote_snapshot,coupon_code FROM customer_orders WHERE razorpay_order_id=$1 FOR UPDATE",[rzOrder]);
   const order=q.rows[0];
   if(!order)fail("NOT_FOUND");
   if(Number(order.amount_paise)!==amount||order.currency!==currency)fail("PAYMENT_MISMATCH");
-  if(order.status==="PAID"&&order.razorpay_payment_id===rzPayment){await c.query("COMMIT");return {orderId:order.id,status:"PAID",duplicate:true}}
+  if(order.status==="PAID"&&order.razorpay_payment_id===rzPayment){if(ownsTransaction)await c.query("COMMIT");return {orderId:order.id,status:"PAID",duplicate:true}}
   if(order.status!=="PENDING_PAYMENT")fail("PAYMENT_MISMATCH");
   const items=await c.query("SELECT stock_level_id,qty,product_id,name_snapshot,unit_price_paise FROM customer_order_items WHERE order_id=$1 ORDER BY product_id",[order.id]);
   for(const item of items.rows){
@@ -77,8 +78,8 @@ export async function captureConfirmedPayment(db:Pool,rzOrder:string,rzPayment:s
     paymentReference:rzPayment};
   await c.query("INSERT INTO customer_invoices(order_id,invoice_number,kind,snapshot) VALUES($1,$2,'DRAFT',$3::jsonb) ON CONFLICT(order_id) DO NOTHING",
    [order.id,String(seller?.invoice_prefix||"SRC")+"-DRAFT-"+order.id,JSON.stringify(invoiceSnapshot)]);
-  await c.query("COMMIT");return {orderId:order.id,status:"PAID",duplicate:false};
- }catch(e){await c.query("ROLLBACK").catch(()=>{});throw e}finally{c.release()}
+  if(ownsTransaction)await c.query("COMMIT");return {orderId:order.id,status:"PAID",duplicate:false};
+ }catch(e){if(ownsTransaction)await c.query("ROLLBACK").catch(()=>{});throw e}finally{if(ownsTransaction)c.release()}
 }
 export function commerceRouter(db:Pool){
  const r=Router(),authenticated=requireRole(db,["CUSTOMER","AGENT","ADMIN"]),admin=requireRole(db,["ADMIN"]);
@@ -170,10 +171,16 @@ export function paymentWebhook(db:Pool):RequestHandler{
   if(event.event!=="payment.captured"){res.status(200).json({ignored:true});return}
   const p=event.payload?.payment?.entity;
   if(!p?.id||!p?.order_id||p.status!=="captured"){res.status(400).json({error:"Invalid payment entity"});return}
+  const client=await db.connect().catch(()=>null);
+  if(!client){res.status(503).json({error:"Webhook storage unavailable"});return}
   try{
-   const seen=await db.query("SELECT 1 FROM payment_webhook_events WHERE event_id=$1",[eventId]);if(seen.rowCount){res.json({duplicate:true});return}
-   await captureConfirmedPayment(db,p.order_id,p.id,Number(p.amount),p.currency);
-   await db.query("INSERT INTO payment_webhook_events(event_id) VALUES($1) ON CONFLICT DO NOTHING",[eventId]);res.json({processed:true});
-  }catch{res.status(503).json({error:"Webhook processing pending retry"})}
+   await client.query("BEGIN");
+   const seen=await client.query("INSERT INTO payment_webhook_events(event_id) VALUES($1) ON CONFLICT(event_id) DO NOTHING RETURNING event_id",[eventId]);
+   if(!seen.rowCount){await client.query("COMMIT");res.json({duplicate:true});return}
+   await captureConfirmedPayment(db,p.order_id,p.id,Number(p.amount),p.currency,client);
+   await client.query("COMMIT");
+   res.json({processed:true});
+  }catch{await client.query("ROLLBACK").catch(()=>{});res.status(503).json({error:"Webhook processing pending retry"})}
+  finally{client.release()}
  }
 }
