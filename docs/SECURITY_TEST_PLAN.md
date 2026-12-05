@@ -14,6 +14,7 @@
 | AUTH-01 | Passwords | scrypt hash verifies | wrong password, malformed hash, timing-safe comparison | unit tests |
 | AUTH-02 | Sessions | active token accepted | expired/revoked token, disabled user, altered JWT | unit/integration |
 | AUTH-03 | MFA | TOTP enrollment, encrypted secret, login challenge, recovery code | expired/replayed challenge, reused recovery code, invalid key, MFA downgrade | unit + PostgreSQL integration |
+| AUTH-03A | Admin step-up | recent TOTP authorizes `/api/admin` mutation for 10 minutes | stale session, replayed code, missing step-up column, non-admin bypass | PostgreSQL integration |
 | AUTH-04 | Email verification | new account receives and consumes one-time token | expired/reused token, account enumeration, resend flood, SMTP failure | unit + mail integration |
 | RBAC-01 | Roles | allowed role accesses resource | CUSTOMER/AGENT cross-role access, inactive user | route matrix |
 | RBAC-02 | Object scope | assigned staff sees permitted records | guessed IDs, other section/member/order | integration |
