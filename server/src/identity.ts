@@ -10,15 +10,27 @@ const scrypt=promisify(scryptCb);
 const credentials=z.object({email:z.string().email().max(254).transform(v=>v.toLowerCase()),password:z.string().min(12).max(128)}).strict();
 const emailInput=z.object({email:z.string().email().max(254).transform(v=>v.toLowerCase())});
 const verifyInput=z.object({token:z.string().regex(/^[a-f0-9]{64}$/)});
-const mailReady=()=>!!(process.env.SMTP_HOST&&process.env.SMTP_FROM&&process.env.APP_PUBLIC_URL);
+const mailReady=()=>!!((process.env.RESEND_API_KEY&&process.env.RESEND_FROM)||(process.env.SMTP_HOST&&process.env.SMTP_FROM))&&!!process.env.APP_PUBLIC_URL;
 async function sendVerification(email:string,token:string){
+ const rawBase=process.env.APP_PUBLIC_URL||"";const base=rawBase.endsWith("/")?rawBase.slice(0,-1):rawBase;
+ const verifyLink=base+"/verify-email.html?token="+encodeURIComponent(token);
+ const message={subject:"Verify your SRC account",text:"Verify your SRC email address using this one-time link (valid for 24 hours): "+verifyLink+"\\nIf you did not create this account, ignore this message."};
+ if(process.env.RESEND_API_KEY&&process.env.RESEND_FROM){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+  try{
+   const response=await fetch("https://api.resend.com/emails",{method:"POST",signal:controller.signal,
+    headers:{"Authorization":"Bearer "+process.env.RESEND_API_KEY,"Content-Type":"application/json","Idempotency-Key":"src-email-verification-"+digestToken(token)},
+    body:JSON.stringify({from:process.env.RESEND_FROM,to:[email],subject:message.subject,text:message.text})});
+   if(!response.ok)throw Error("Verification email provider rejected message");
+   return;
+  }finally{clearTimeout(timer)}
+ }
  const port=Number(process.env.SMTP_PORT||587),transporter=nodemailer.createTransport({
   host:process.env.SMTP_HOST,port,secure:port===465,
-  auth:process.env.SMTP_USER&&process.env.SMTP_PASS?{user:process.env.SMTP_USER,pass:process.env.SMTP_PASS}:undefined
+  auth:process.env.SMTP_USER&&process.env.SMTP_PASS?{user:process.env.SMTP_USER,pass:process.env.SMTP_PASS}:undefined,
+  connectionTimeout:12000,greetingTimeout:12000,socketTimeout:12000
  });
- const rawBase=process.env.APP_PUBLIC_URL||"";const base=rawBase.endsWith("/")?rawBase.slice(0,-1):rawBase;
- const link=base+"/verify-email.html?token="+encodeURIComponent(token);
- await transporter.sendMail({from:process.env.SMTP_FROM,to:email,subject:"Verify your SRC account",text:"Verify your SRC email address using this one-time link (valid for 24 hours): "+link+"\\nIf you did not create this account, ignore this message."});
+ await transporter.sendMail({from:process.env.SMTP_FROM,to:email,subject:message.subject,text:message.text});
 }
 export async function hashPassword(password:string){const salt=randomBytes(16);const key=await scrypt(password,salt,64) as Buffer;return "scrypt:"+salt.toString("hex")+":"+key.toString("hex")}
 export async function verifyPassword(password:string,stored:string){
