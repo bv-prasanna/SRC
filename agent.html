@@ -16,19 +16,7 @@ function displayError(err){
  if(err instanceof TypeError)return "Cannot reach the SRC service. Check your internet connection and try again.";
  return err?.message||"Something went wrong. Please try again.";
 }
-async function api(path,options={}){
- const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);
- try{
-  const r=await fetch(apiBase+path,{...options,signal:controller.signal,headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{}),...(options.headers||{})}});
-  if(r.status===204)return {};
-  const d=await r.json().catch(()=>({}));
-  if(!r.ok){
-   if(r.status===401)throw Error("Your session expired or the sign-in details are incorrect. Please sign in again.");
-   if(r.status===403)throw Error("You do not have permission for this operation.");
-   if(r.status===429)throw Error("Too many attempts. Please try again later.");
-   if(r.status>=500)throw Error("SRC service is temporarily unavailable. Please try again.");
-   throw Error(typeof d.error==="string"?d.error:"We could not complete your request. Please check the details and try again.");
-  }
+async function api(path,options={}){return window.SRCAdminSecurity.request(apiBase,token,path,options)}
   return d;
  }finally{clearTimeout(timeout)}
 }
