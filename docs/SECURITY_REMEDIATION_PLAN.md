@@ -20,7 +20,7 @@ This is a source/CI status, not a production certification. Percentages are not 
 | CodeQL | Workflow added in PR #14 | Initial PR run succeeded; triage findings and enable repository alerts |
 | Admin MFA | Not implemented | Mandatory TOTP/WebAuthn, recovery and step-up |
 | Email verification | Not implemented | Single-use expiring token, generic responses and resend throttling |
-| Shared/distributed rate limiting | Implemented for auth routes on security branch | migration 023 + atomic PostgreSQL fixed-window counters; CI unit tests; multi-instance integration verification remains |
+| Shared/distributed rate limiting | Implemented for auth, scheme-payment, admin and staff route groups on security branch | migration 023 + atomic PostgreSQL fixed-window counters; CI unit tests; multi-instance integration verification remains |
 | CSP/HSTS | Not implemented | Inventory scripts/origins, report-only, enforce CSP; HSTS only after HTTPS validation |
 | Supply-chain scans | Partial | CodeQL only; add dependency review, secret scanning and image scan |
 | Recovery/operations | Unverified | Neon PITR, restore drill, alerting and incident runbooks |
@@ -34,7 +34,7 @@ This is a source/CI status, not a production certification. Percentages are not 
 - [x] Atomic standard payment webhook event reservation and capture.
 - [x] Append-only audit event table and safe metadata writer.
 - [x] Payment-captured event audit record.
-- [ ] CI build, tests, and CodeQL complete on latest commit.
+- [x] CI build, tests, static checks and CodeQL completed successfully on the previous PR head; rerun after the latest route-throttling commit.
 - [ ] Disposable-Postgres integration test for duplicate/concurrent webhook delivery.
 - [ ] Migration 022 reviewed and applied in non-production UAT.
 
