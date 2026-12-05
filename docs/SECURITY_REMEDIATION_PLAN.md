@@ -18,10 +18,10 @@ This is a source/CI status, not a production certification. Percentages are not 
 | Standard payment webhook transaction | Implemented on security branch | event ID reservation + capture + stock/invoice changes share transaction; add PostgreSQL concurrency tests |
 | Audit event foundation | Implemented on security branch | migration 022, immutable trigger, allowlisted writer, payment-captured event; broaden event coverage |
 | CodeQL | Workflow added in PR #14 | Initial PR run succeeded; triage findings and enable repository alerts |
-| Admin MFA | Not implemented | Mandatory TOTP/WebAuthn, recovery and step-up |
-| Email verification | Not implemented | Single-use expiring token, generic responses and resend throttling |
+| Admin MFA | TOTP implemented on branch | AES-256-GCM encrypted TOTP secret, one-time hashed recovery codes, login challenge, replay protection; staged enforcement via `SRC_ADMIN_MFA_REQUIRED=true`; step-up/reset workflow and UAT validation remain |
+| Email verification | Implemented for new customer registrations on branch | migration 024, hashed single-use 24-hour token, verify/resend APIs and static verification page; SMTP configuration and end-to-end mail/UAT tests remain |
 | Shared/distributed rate limiting | Implemented for auth, scheme-payment, admin and staff route groups on security branch | migration 023 + atomic PostgreSQL fixed-window counters; CI unit tests; multi-instance integration verification remains |
-| CSP/HSTS | Not implemented | Inventory scripts/origins, report-only, enforce CSP; HSTS only after HTTPS validation |
+| CSP/HSTS | CSP report-only baseline added | migrations 026, API report collector and Cloudflare report-only header; review reports, tune and enforce CSP; HSTS only after HTTPS validation |
 | Supply-chain scans | Partial | CodeQL only; add dependency review, secret scanning and image scan |
 | Recovery/operations | Unverified | Neon PITR, restore drill, alerting and incident runbooks |
 | Independent security testing | Not performed | DAST and scoped penetration test before live launch |
@@ -48,7 +48,7 @@ This is a source/CI status, not a production certification. Percentages are not 
 
 ### Gate C — abuse prevention and audit coverage
 - [x] Shared PostgreSQL rate limiter with atomic fixed-window upsert for authentication routes (migration 023).
-- [ ] Expand shared throttling to password recovery, scheme-payment initiation and sensitive admin mutations, with multi-instance verification.
+- [x] Shared throttling covers password recovery, scheme-payment initiation, admin/staff API groups and MFA endpoints.\n- [ ] Multi-instance verification, account/IP combination controls, cleanup and route-specific tuning.
 - [ ] Separate limits for login, registration, reset, verification, OTP, payment and admin operations.
 - [ ] Account/IP combination controls, lockout safeguards and privacy-conscious retention.
 - [ ] Audit login success/failure, role/scope changes, KYC/PAN access, exports, scheme changes, refunds and admin actions.
@@ -84,7 +84,7 @@ This is a source/CI status, not a production certification. Percentages are not 
 
 ## Migration prerequisites
 
-The current security branch adds additive migrations `022_security_audit_events.sql` and `023_shared_rate_limits.sql`. Before deploying the branch to the existing Render API, apply migrations 022 and 023 to the intended non-production database using the established migration runner and a verified backup. The authentication middleware now fails closed with HTTP 503 if the shared rate-limit table is absent or unavailable; do not deploy the code before migration 023 is applied. Validate the migration ledger and `/ready` after the migration. Do not apply these migrations to production without a reviewed change/backup/rollback plan.
+The current security branch adds additive migrations `022_security_audit_events.sql` through `026_csp_reports.sql` (audit events, shared rate limits, email verification, admin MFA and CSP reports). Before deploying the branch to the existing Render API, apply migrations 022 and 023 to the intended non-production database using the established migration runner and a verified backup. The authentication middleware now fails closed with HTTP 503 if the shared rate-limit table is absent or unavailable; do not deploy the code before migration 023 is applied. Configure `SRC_MFA_ENCRYPTION_KEY` (32 random bytes as 64 hex characters), SMTP settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, optional credentials) and `APP_PUBLIC_URL` before deploying. The API refuses to start without the MFA encryption key. Enroll every ADMIN/SUPER_ADMIN, securely store their one-time recovery codes, then set `SRC_ADMIN_MFA_REQUIRED=true`. Validate the migration ledger and `/ready` after migrations. Do not apply these migrations to production without a reviewed change/backup/rollback plan.
 
 ## Release safety invariants
 
