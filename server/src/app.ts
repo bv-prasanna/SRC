@@ -44,7 +44,7 @@ export function createApp(pool:Pick<Pool,"query">,config:{adminToken?:string;cor
  app.get("/health",(_req,res)=>res.json({status:"ok"}));
  app.get("/ready",async(_req,res)=>{
   try{
-   const q=await pool.query("SELECT to_regclass('public.business_sections') IS NOT NULL AS sections, to_regclass('public.app_users') IS NOT NULL AS identity, to_regclass('public.user_staff_scopes') IS NOT NULL AS staff_scopes, to_regclass('public.src_scheme_plans') IS NOT NULL AS schemes, to_regclass('public.src_tax_rules') IS NOT NULL AS billing, to_regclass('public.operations_tasks') IS NOT NULL AS operations, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='festival_members' AND column_name='pan_ciphertext') AS scheme_kyc");
+   const q=await pool.query("SELECT to_regclass('public.business_sections') IS NOT NULL AS sections, to_regclass('public.app_users') IS NOT NULL AS identity, to_regclass('public.user_staff_scopes') IS NOT NULL AS staff_scopes, to_regclass('public.src_scheme_plans') IS NOT NULL AS schemes, to_regclass('public.src_tax_rules') IS NOT NULL AS billing, to_regclass('public.operations_tasks') IS NOT NULL AS operations, to_regclass('public.security_audit_events') IS NOT NULL AS security_audit, to_regclass('public.src_rate_limit_buckets') IS NOT NULL AS rate_limits, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='festival_members' AND column_name='pan_ciphertext') AS scheme_kyc");
    const all=q.rows[0];
    if(!all||!Object.values(all).every(Boolean)){res.status(503).json({status:"schema_not_ready"});return}
    if(!panEncryptionConfigured()){res.status(503).json({status:"scheme_encryption_key_not_ready"});return}
