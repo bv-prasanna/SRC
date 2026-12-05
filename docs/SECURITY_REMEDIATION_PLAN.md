@@ -22,7 +22,7 @@ This is source-code implementation status, not production certification. CI and 
 | New-account email verification | Implemented on branch | Hashed one-time 24-hour tokens, resend API and verification page; SMTP end-to-end test remains |
 | Shared rate limiting | Implemented on branch | PostgreSQL buckets for auth, MFA, scheme payment, admin and staff; multi-instance tests and cleanup remain |
 | CSP/HSTS | CSP report-only implemented | Privacy-minimized collector and report storage; tune/enforce CSP; HSTS deferred pending HTTPS verification |
-| Supply-chain scans | Partial | CodeQL only; dependency, secret and image scans remain |
+| Supply-chain scans | Workflows added on branch | npm audit, Gitleaks and Trivy image scan plus weekly Dependabot updates; latest run and findings triage pending |
 | Recovery/operations | Unverified | Backup/PITR review, restore drill, alerts and incident runbooks remain |
 | Independent security testing | Not performed | DAST and scoped penetration test required before live launch |
 
@@ -70,7 +70,7 @@ This is source-code implementation status, not production certification. CI and 
 - [ ] Review browser reports, tune allowed sources, then enforce CSP.
 - [ ] HSTS only after every production subdomain is verified HTTPS-only.
 - [ ] Verify exact CORS allowlist and trusted proxy chain.
-- [ ] Dependency review, secret scanning, container scanning and immutable GitHub Action pins.
+- [x] Add npm dependency audit, Gitleaks secret scan, Trivy container scan and weekly Dependabot updates.\n- [ ] Review latest scan results, remediate or document advisories, and pin GitHub Actions to immutable commit SHAs.
 - [ ] Neon least-privilege roles, TLS, PITR/retention and tested restore.
 - [ ] Structured logs, request IDs, redaction, metrics and alerts.
 
