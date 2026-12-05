@@ -10,7 +10,7 @@
 
 SRC has useful security foundations: server-side role checks backed by active database sessions, scrypt password hashing, signed 12-hour JWTs with revocable session digests, strict Zod validation in key flows, parameterized SQL, Helmet, selected rate limits, AES-256-GCM PAN encryption, raw-body Razorpay webhook verification, scheme-event deduplication, and a fail-closed TEST-only scheme payment gate.
 
-**SRC is not yet cleared for production customer data or live payments.** This branch adds atomic standard-payment webhook event reservation + order capture and an append-only audit-event store with allowlisted metadata. Admin MFA, account email verification, distributed rate limiting beyond the auth, scheme-payment, admin and staff route groups, broad audit coverage, explicit browser CSP/HSTS policy, dependency/secret scanning, operational reconciliation, and backup/restore evidence remain incomplete or unverified.
+**SRC is not yet cleared for production customer data or live payments.** This branch adds atomic standard-payment webhook event reservation + order capture and an append-only audit-event store with allowlisted metadata. Admin TOTP MFA and new-account email verification are now implemented on this branch, with staged enforcement and integration validation still required. Shared rate limits cover auth, MFA, scheme-payment, admin and staff route groups. A report-only CSP and privacy-minimized report collector are present; enforcement, HSTS, broad audit coverage, dependency/secret scanning, operational reconciliation, and backup/restore evidence remain incomplete or unverified.
 
 ## Existing controls observed
 
@@ -23,7 +23,7 @@ SRC has useful security foundations: server-side role checks backed by active da
 | Validation | Zod on identity, catalogue, checkout and scheme payment flows | Partial; inventory all routes |
 | SQL safety | Reviewed query paths use parameterized SQL | Positive; full scan needed |
 | HTTP headers | Helmet plus Cloudflare \`_headers\` with nosniff, referrer policy, frame denial and permissions policy | Partial; CSP/HSTS absent from static headers |
-| Rate limits | This branch replaces auth route limiter with PostgreSQL fixed-window shared counters (migration 023); other limiters remain process-local or require review | Partial; expand and test multi-instance behavior |
+| Rate limits | PostgreSQL fixed-window shared counters for auth, MFA, scheme-payment, admin and staff route groups (migration 023) | Partial; multi-instance tests and route-specific tuning required |
 | PAN | AES-256-GCM, random IV, membership-code AAD, last-four masking helper | Implemented; key lifecycle/access review needed |
 | Scheme payments | Explicit TEST flag, requires \`rzp_test_\`, readiness hardcodes live false | Strong fail-closed control |
 | Scheme webhook | Raw-body HMAC, event ID, unique event record and transaction | Implemented; replay/state tests need expansion |
@@ -36,8 +36,8 @@ SRC has useful security foundations: server-side role checks backed by active da
 
 ### High — before production customer data or privileged operations
 
-1. **Admin MFA missing:** implement mandatory TOTP or WebAuthn/passkeys for ADMIN and SUPER_ADMIN, hashed recovery codes, step-up authentication for sensitive actions, and bypass/replay/recovery tests.
-2. **Email verification missing:** add single-use, hashed, expiring verification tokens, resend throttling, generic responses and an unverified account state.
+1. **Admin MFA staged:** this branch implements TOTP enrollment/login challenge, AES-256-GCM encrypted secrets, hashed single-use recovery codes and TOTP replay protection. Set `SRC_ADMIN_MFA_REQUIRED=true` only after every existing administrator has enrolled. Step-up authentication for sensitive actions and PostgreSQL integration tests remain.
+2. **Email verification implemented for new accounts:** migration 024 adds a nullable verified timestamp (existing users are backfilled as verified); new registrations get hashed one-time 24-hour tokens, resend and verify endpoints. Configure SMTP and validate mail delivery, expiry and resend abuse before rollout.
 3. **Rate limiting partially remediated:** this branch adds shared PostgreSQL fixed-window throttling for authentication routes. Apply migration 023 before deployment. Extend the shared limiter to scheme-payment initiation and sensitive admin mutations; add account dimensions, cleanup/retention and multi-instance integration tests.
 4. **Standard payment webhook is not atomic:** in \`server/src/commerce.ts\`, duplicate-event lookup, capture/inventory transaction and event insertion are separate. Reserve the unique event ID and apply payment/order/inventory state in one transaction with row locks; test concurrent duplicates and out-of-order delivery.
 5. **Audit trail partially implemented:** this branch adds an append-only `security_audit_events` table, mutation-rejection trigger, allowlisted metadata writer and payment-captured audit event. Extend coverage to auth, role/scope changes, PAN access, member exports, scheme edits, refunds/reconciliation and privileged actions. Include actor, action, target, timestamp, request ID and safe metadata. Never log passwords, bearer tokens, PAN, OTPs, API keys, webhook secrets or full payment payloads.
@@ -73,13 +73,13 @@ SRC has useful security foundations: server-side role checks backed by active da
 - [ ] Dependency and secret scans enabled and findings triaged
 - [ ] Node unit and integration suites pass
 - [ ] Java backend formally retired or independently secured/tested
-- [ ] Admin MFA and account verification implemented and negative-tested
+- [x] Admin TOTP MFA and new-account email verification implemented on branch (integration/UAT tests pending)
 - [ ] Shared rate limiting verified across instances
 - [ ] Role/scope authorization matrix tested for all routes
 - [x] Standard payment webhook event reservation and order capture share one transaction (branch implementation)
 - [ ] Concurrent duplicate and out-of-order webhook integration tests pass
 - [ ] Scheme webhook replay, duplicate and out-of-order tests pass
-- [ ] CSP report-only violations resolved and policy enforced
+- [x] CSP report-only baseline and collector implemented; [ ] violations reviewed and policy enforced
 - [ ] Audit events and sensitive-data redaction tested
 - [ ] Database restore drill completed
 - [ ] Secret rotation and PAN key recovery procedure tested
