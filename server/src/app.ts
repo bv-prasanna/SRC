@@ -52,7 +52,7 @@ export function createApp(pool:Pick<Pool,"query">,config:{adminToken?:string;cor
  });
  app.use(express.json({limit:"100kb"}));
  const authLimiter=postgresRateLimit(pool as Pool,{windowSeconds:900,limit:8,scope:"auth"});
- app.use(["/api/auth/login","/api/auth/register","/api/auth/password/forgot","/api/auth/password/reset"],authLimiter);
+ app.use(["/api/auth/login","/api/auth/register","/api/auth/password/forgot","/api/auth/password/reset","/api/auth/email/resend","/api/auth/email/verify"],authLimiter);
  app.use(["/api/auth/mfa/enroll","/api/auth/mfa/confirm","/api/auth/mfa/verify"],postgresRateLimit(pool as Pool,{windowSeconds:900,limit:8,scope:"auth.mfa"}));
  // Separate shared buckets protect higher-cost and privilege-bearing operations across instances.
  const schemePaymentLimiter=postgresRateLimit(pool as Pool,{windowSeconds:900,limit:5,scope:"scheme.payment"});
