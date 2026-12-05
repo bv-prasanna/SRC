@@ -1,7 +1,9 @@
 (()=>{"use strict";
  window.SRCAdminSecurity=Object.freeze({
   async request(base,token,path,options={},allowStepUp=true){
-   const response=await fetch(base+path,{...options,headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{}),...(options.headers||{})}});
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+   let response;
+   try{response=await fetch(base+path,{...options,signal:controller.signal,headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{}),...(options.headers||{})}})}finally{clearTimeout(timer)}
    if(response.status===204)return {};
    const data=await response.json().catch(()=>({}));
    if(!response.ok&&data.code==="MFA_STEP_UP_REQUIRED"&&allowStepUp){
