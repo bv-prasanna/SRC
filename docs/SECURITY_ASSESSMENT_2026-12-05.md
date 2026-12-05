@@ -10,7 +10,7 @@
 
 SRC has useful security foundations: server-side role checks backed by active database sessions, scrypt password hashing, signed 12-hour JWTs with revocable session digests, strict Zod validation in key flows, parameterized SQL, Helmet, selected rate limits, AES-256-GCM PAN encryption, raw-body Razorpay webhook verification, scheme-event deduplication, and a fail-closed TEST-only scheme payment gate.
 
-**SRC is not yet cleared for production customer data or live payments.** This branch adds atomic standard-payment webhook event reservation + order capture and an append-only audit-event store with allowlisted metadata. Admin TOTP MFA and new-account email verification are now implemented on this branch, with staged enforcement and integration validation still required. Shared rate limits cover auth, MFA, scheme-payment, admin and staff route groups. A report-only CSP and privacy-minimized report collector are present; enforcement, HSTS, broad audit coverage, dependency/secret scanning, operational reconciliation, and backup/restore evidence remain incomplete or unverified.
+**SRC is not yet cleared for production customer data or live payments.** This branch adds atomic standard-payment webhook event reservation + order capture and an append-only audit-event store with allowlisted metadata. Admin TOTP MFA, new-account email verification and staged step-up are implemented, with integration validation still required. Shared rate limits cover auth, MFA, scheme-payment, admin and staff route groups. A report-only CSP and privacy-minimized collector are present. CodeQL, npm audit, Gitleaks, Trivy and Dependabot workflows are configured; latest scan results and findings triage are pending. CSP enforcement, HSTS, broad audit coverage, operational reconciliation and backup/restore evidence remain incomplete or unverified.
 
 ## Existing controls observed
 
@@ -30,7 +30,7 @@ SRC has useful security foundations: server-side role checks backed by active da
 | Standard-order webhook | Raw-body HMAC; this branch reserves event ID and captures order/inventory in one DB transaction | Implemented in branch; concurrency/replay tests required |
 | Migrations | Advisory lock and migration ledger | Implemented; operational rollback/runbook needed |
 | Container | Multi-stage Node 22 Alpine, non-root runtime user | Positive; digest pinning/image scan needed |
-| CI | Static checks, Node tests and new PR/push/scheduled CodeQL workflow in PR #14 | Workflow passed once on PR #14; findings still require triage |
+| CI / supply chain | CodeQL, npm audit, Gitleaks, Trivy and Dependabot workflows added on branch | Earlier CodeQL passed; latest Node/static/security/supply-chain checks pending; findings must be triaged |
 
 ## Findings and remediation priorities
 
@@ -49,7 +49,7 @@ SRC has useful security foundations: server-side role checks backed by active da
 
 ### Medium
 
-11. Add CodeQL for JavaScript/TypeScript and Java, dependency review, lockfile enforcement, secret scanning and container scanning. Pin Actions to immutable commit SHAs as a follow-up.
+11. **Supply chain:** this branch adds CodeQL, npm audit, Gitleaks secret scanning, Trivy container scanning and Dependabot. Review all scan results, remediate high/critical findings, and pin Actions to immutable commit SHAs.
 12. Add structured JSON logs, correlation IDs, redaction, retention and alerts for auth abuse, webhook failures, payment backlog, DB saturation and repeated 5xx.
 13. Add standard-goods payment reconciliation, refund/chargeback workflow, stock-reservation expiry and provider-vs-database reconciliation before real fulfillment.
 14. The retained \`backend/\` Spring Boot code has HTTP Basic auth, CSRF disabled, in-memory admin users and JPA \`ddl-auto:update\` defaults. Current Render blueprint deploys \`server/Dockerfile\`, not this backend. Mark the Spring backend retired/non-deployable or harden it independently; never deploy with defaults.
@@ -70,7 +70,7 @@ SRC has useful security foundations: server-side role checks backed by active da
 ## Closure evidence checklist
 
 - [ ] CodeQL findings clean or triaged
-- [ ] Dependency and secret scans enabled and findings triaged
+- [x] Dependency, secret and container scan workflows configured; [ ] latest results reviewed and findings triaged
 - [ ] Node unit and integration suites pass
 - [ ] Java backend formally retired or independently secured/tested
 - [x] Admin TOTP MFA and new-account email verification implemented on branch (integration/UAT tests pending)
