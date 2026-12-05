@@ -17,7 +17,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/003_scheme_drafts.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/004_content.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/005_standard_orders.sql
 ```
-The versioned migration runner is implemented in server/src/migrate.ts with advisory locking and a migration ledger. Current security branch adds migrations 022–026 (audit events, shared rate limits, email verification, administrator MFA and CSP reports). Back up first, inspect the ledger and apply through npm run migrate; verify /ready after applying. A tested rollback/schema-drift process remains required before production. `npm run maintenance:cleanup` provides explicit-confirmation retention cleanup for expired sessions/tokens, MFA challenges, rate-limit buckets and old CSP reports; audit events are retained.
+The versioned migration runner is implemented in server/src/migrate.ts with advisory locking and a migration ledger. Current security branch adds migrations 022–027 (audit events, shared rate limits, email verification, administrator MFA and CSP reports). Back up first, inspect the ledger and apply through npm run migrate; verify /ready after applying. A tested rollback/schema-drift process remains required before production. `npm run maintenance:cleanup` provides explicit-confirmation retention cleanup for expired sessions/tokens, MFA challenges, rate-limit buckets and old CSP reports; audit events are retained.
 
 ## Current Node routes
 - GET /health
@@ -36,7 +36,7 @@ The versioned migration runner is implemented in server/src/migrate.ts with advi
 - AES-256-GCM PAN encryption and masked display helper
 - Razorpay raw-body webhook signature checks; standard-order capture/event reservation now atomic on the security branch
 - Shared PostgreSQL fixed-window rate limiting for auth, MFA, scheme-payment, admin and staff routes on the security branch
-- TOTP MFA for Admin/Super Admin with encrypted secrets, single-use recovery codes and staged enforcement
+- TOTP MFA for Admin/Super Admin with encrypted secrets, single-use recovery codes, login challenge, 10-minute admin mutation step-up and staged enforcement
 - New-customer email verification with one-time expiring tokens and verification landing page
 - CSP report-only baseline with privacy-minimized API report collector
 - Append-only audit event store foundation; payment-capture audit record
@@ -52,4 +52,4 @@ The versioned migration runner is implemented in server/src/migrate.ts with advi
 - Deployment to srcenterprises.in, DNS, backups and monitoring
 - Crackers scheme requires independent legal review and payment-provider written permission before activation
 
-Never expose server secrets, bearer tokens or provider credentials to browser users. Do not deploy this branch until migrations 022 through 026 are applied to the UAT database; /ready now checks these security schema requirements. Live payments remain disabled.
+Never expose server secrets, bearer tokens or provider credentials to browser users. Do not deploy this branch until migrations 022 through 027 are applied to the UAT database; /ready now checks these security schema requirements. Live payments remain disabled.
