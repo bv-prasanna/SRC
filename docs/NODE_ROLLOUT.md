@@ -35,12 +35,12 @@ The versioned migration runner is implemented in server/src/migrate.ts with advi
 - Database-backed role checks and staff section scopes
 - AES-256-GCM PAN encryption and masked display helper
 - Razorpay raw-body webhook signature checks; standard-order capture/event reservation now atomic on the security branch
-- Shared PostgreSQL fixed-window rate limiting for auth routes on the security branch
+- Shared PostgreSQL fixed-window rate limiting for auth, MFA, scheme-payment, admin and staff routes on the security branch\n- TOTP MFA for Admin/Super Admin with encrypted secrets, single-use recovery codes and staged enforcement\n- New-customer email verification with one-time expiring tokens and verification landing page\n- CSP report-only baseline with privacy-minimized API report collector
 - Append-only audit event store foundation; payment-capture audit record
 - CodeQL workflow for JavaScript/TypeScript and Java
 
 ## Critical unfinished work
-- Mandatory MFA for Admin/Super Admin, email verification and MFA recovery
+- MFA enforcement rollout (`SRC_ADMIN_MFA_REQUIRED=true` only after enrollment), step-up authentication, mail-delivery UAT and MFA reset/recovery support
 - Persistent admin screens integrated with Node APIs; current demo role picker is not authentication
 - Product categorization and product administration UX for three sections
 - Stock availability, tax invoicing, customer addresses, delivery coverage and returns
@@ -49,4 +49,4 @@ The versioned migration runner is implemented in server/src/migrate.ts with advi
 - Deployment to srcenterprises.in, DNS, backups and monitoring
 - Crackers scheme requires independent legal review and payment-provider written permission before activation
 
-Never expose server secrets, bearer tokens or provider credentials to browser users. Do not deploy this branch until migrations 022 and 023 are applied to the UAT database; /ready now checks these security schema requirements. Live payments remain disabled.
+Never expose server secrets, bearer tokens or provider credentials to browser users. Do not deploy this branch until migrations 022 through 026 are applied to the UAT database; /ready now checks these security schema requirements. Live payments remain disabled.
