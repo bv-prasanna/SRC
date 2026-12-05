@@ -31,6 +31,8 @@ The SRC backend is currently a Node.js/Express API using pg TCP connections, scr
    For a production NODE_ENV migration, set `ALLOW_PRODUCTION_MIGRATIONS=yes` **only for the trusted migration command** then unset it.
 4. Migration `016_jwt_superadmin.sql` extends the role matrix and deletes old opaque sessions. Everyone must sign in again after the JWT cutover.
 
+5. The security hardening branch adds migrations `022_security_audit_events.sql` and `023_shared_rate_limits.sql`. After PR #14 is merged, back up the non-production database, inspect the migration ledger, and run `npm run migrate` from the server directory. Migration 023 is required before deploying the new auth throttling middleware: it fails closed with HTTP 503 if the shared rate-limit table is absent. The `/ready` endpoint also verifies both security tables. Do not run this migration against production without an approved change, backup and rollback plan.
+
 ## Secure first Super Admin
 
 There is deliberately **no default username, default password or bootstrap HTTP API**. Create the first Super Admin on the same trusted computer that has the database URL:
