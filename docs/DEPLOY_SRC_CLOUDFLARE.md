@@ -97,7 +97,7 @@ npm run coverage
 
 For integration tests use an isolated PostgreSQL database named `*_test`, set `SRC_TEST_DATABASE_URL`, then `npm run test:integration`. Do not run this against live customer records.
 
-Production hardening still needed: MFA step-up for high-risk actions, external mail delivery verification (Render Free may block outbound SMTP ports), multi-instance throttling tests, CSP report review/enforcement, monitoring, regular database backups, independent DAST/penetration testing, browser/UAT and recovery tests, and always-on hosting before payment acceptance.
+Production hardening still needed: extend MFA step-up to privileged mutation routes outside `/api/admin`, verify Resend/SMTP delivery, run multi-instance throttling tests, review/enforce CSP, add monitoring, rehearse database backup/restore, complete independent DAST/penetration testing and browser/UAT before payment acceptance.
 
 ## Provider references
 
