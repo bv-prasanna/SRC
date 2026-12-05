@@ -17,7 +17,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/003_scheme_drafts.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/004_content.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/005_standard_orders.sql
 ```
-The versioned migration runner is implemented in server/src/migrate.ts with advisory locking and a migration ledger. Current security branch adds migrations 022–026 (audit events, shared rate limits, email verification, administrator MFA and CSP reports). Back up first, inspect the ledger and apply through npm run migrate; verify /ready after applying. A tested rollback/schema-drift process remains required before production.
+The versioned migration runner is implemented in server/src/migrate.ts with advisory locking and a migration ledger. Current security branch adds migrations 022–026 (audit events, shared rate limits, email verification, administrator MFA and CSP reports). Back up first, inspect the ledger and apply through npm run migrate; verify /ready after applying. A tested rollback/schema-drift process remains required before production. `npm run maintenance:cleanup` provides explicit-confirmation retention cleanup for expired sessions/tokens, MFA challenges, rate-limit buckets and old CSP reports; audit events are retained.
 
 ## Current Node routes
 - GET /health
