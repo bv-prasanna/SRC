@@ -79,6 +79,8 @@ export function mfaRouter(db:Pool){
    await client.query("DELETE FROM user_mfa_recovery_codes WHERE user_id=$1",[user.id]);
    for(const code of codes)await client.query("INSERT INTO user_mfa_recovery_codes(user_id,code_hash) VALUES($1,$2)",[user.id,digestToken(code)]);
    await client.query("UPDATE app_users SET mfa_secret_ciphertext=mfa_pending_secret_ciphertext,mfa_pending_secret_ciphertext=NULL,mfa_enabled=true,mfa_last_used_step=$1 WHERE id=$2",[step,user.id]);
+   // Enrollment is a privilege-boundary change: revoke all password-only sessions immediately.
+   await client.query("DELETE FROM user_sessions WHERE user_id=$1",[user.id]);
    await writeAuditEvent(client,{actorUserId:user.id,action:"security.mfa_enabled",targetType:"user",targetId:user.id});
    await client.query("COMMIT");res.setHeader("Cache-Control","no-store");
    res.json({enabled:true,recoveryCodes:codes,message:"Save these recovery codes securely. They are shown once and each can be used only once."});
