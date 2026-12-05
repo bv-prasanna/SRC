@@ -12,7 +12,7 @@ a{color:#155eef;font-weight:600}button{margin-top:18px;border:0;border-radius:10
  const token=new URLSearchParams(location.search).get("token")||"";
  if(!/^[a-f0-9]{64}$/.test(token)){status.textContent="This verification link is invalid. Request a new verification email from the sign-in page.";return}
  try{
-  const response=await fetch("/api/auth/email/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token}),credentials:"same-origin",cache:"no-store"});
+  const response=await fetch("https://api.srcenterprises.in/api/auth/email/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token}),credentials:"same-origin",cache:"no-store"});
   const data=await response.json().catch(()=>({}));
   status.textContent=response.ok?(data.message||"Your email has been verified."):(data.error||"Verification failed. Request a new link.");
  }catch{status.textContent="We could not reach SRC. Please try again shortly."}
