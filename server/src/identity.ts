@@ -91,6 +91,15 @@ export function identityRouter(db:Pool){
    const u=q.rows[0];
    if(!u||!await verifyPassword(v.data.password,u.password_hash)){res.status(401).json({error:"Invalid credentials"});return}
    if(!u.email_verified_at){res.status(403).json({error:"Verify your email before signing in",code:"EMAIL_VERIFICATION_REQUIRED"});return}
+   if(["ADMIN","SUPER_ADMIN"].includes(u.role)){
+    if(!u.mfa_enabled&&process.env.SRC_ADMIN_MFA_REQUIRED==="true"){res.status(403).json({error:"Administrator MFA enrollment is required before sign-in",code:"MFA_ENROLLMENT_REQUIRED"});return}
+    if(u.mfa_enabled){
+     const challenge=randomBytes(32).toString("hex");
+     await db.query("INSERT INTO mfa_login_challenges(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '5 minutes')",[digestToken(challenge),u.id]);
+     await db.query("INSERT INTO security_audit_events(actor_user_id,action,target_type,target_id,metadata) VALUES($1,'security.mfa_challenge_issued','user',$1,'{}'::jsonb)",[u.id]);
+     res.setHeader("Cache-Control","no-store");res.json({mfaRequired:true,challengeToken:challenge,expiresInSeconds:300});return;
+    }
+   }
    const jti=newJti(),token=issueJwt(Number(u.id),jti);
    await db.query("INSERT INTO user_sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '12 hours')",[digestToken(jti),u.id]);
    await db.query("INSERT INTO security_audit_events(actor_user_id,action,target_type,target_id,metadata) VALUES($1,'auth.login_succeeded','user',$1,'{}'::jsonb)",[u.id]);
