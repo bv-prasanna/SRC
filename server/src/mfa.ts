@@ -6,6 +6,7 @@ import {digestToken,requireAuthenticated,requireRole} from "./access.js";
 import {writeAuditEvent} from "./audit.js";
 import {issueJwt,newJti,JWT_MAX_AGE_SECONDS} from "./jwt.js";
 
+export function mfaEncryptionConfigured(){return /^[a-f0-9]{64}$/i.test(process.env.SRC_MFA_ENCRYPTION_KEY||"")}
 function encryptionKey(){
  const raw=process.env.SRC_MFA_ENCRYPTION_KEY||"";
  if(!/^[a-f0-9]{64}$/i.test(raw))throw Error("SRC_MFA_ENCRYPTION_KEY must be 32 random bytes encoded as 64 hex characters");
