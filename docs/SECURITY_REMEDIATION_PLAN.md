@@ -38,7 +38,7 @@ This is source-code implementation status, not production certification. CI and 
 - [ ] Migration review and application in non-production UAT.
 
 ### Gate B — identity and privileged access
-- [x] TOTP MFA enrollment and login challenge for ADMIN and SUPER_ADMIN.
+- [x] TOTP MFA enrollment and login challenge for ADMIN and SUPER_ADMIN; enrollment revokes pre-MFA sessions.
 - [x] AES-256-GCM encrypted TOTP seeds and hashed, single-use recovery codes.
 - [x] MFA replay protection, recovery-code rotation, audited break-glass Super Admin reset CLI and audit events.
 - [x] New customer email verification with one-time, expiring token and resend API.
