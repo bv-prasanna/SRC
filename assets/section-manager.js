@@ -5,7 +5,7 @@ function friendlyError(err){if(err?.name==="AbortError")return "The request time
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let token="",sections=[],section="",rows=[],editing=null;
 function notice(msg,bad=false){$("feedback").textContent=msg;$("feedback").className=bad?"error":"ok"}
-async function api(path,options={}){
+async function api(path,options={}){return window.SRCAdminSecurity.request(base,token,path,options)}
  const r=await fetch(base+path,{...options,headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{}),...(options.headers||{})}});
  const data=r.status===204?{}:await r.json().catch(()=>({}));
  if(!r.ok){if(r.status===401&&token){token="";$("workspace").classList.add("hidden");$("loginPanel").classList.remove("hidden")}throw Error(r.status===429?"Too many requests. Please try later.":r.status>=500?"SRC service is temporarily unavailable. Please try again.":data.error||"Request could not be completed.")}
