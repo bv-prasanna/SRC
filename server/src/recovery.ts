@@ -55,6 +55,7 @@ export function recoveryRouter(db:Pool){
    await client.query("UPDATE app_users SET password_hash=$1 WHERE id=$2",[hash,t.rows[0].user_id]);
    await client.query("UPDATE password_reset_tokens SET used_at=now() WHERE token_hash=$1",[digestToken(v.data.token)]);
    await client.query("DELETE FROM user_sessions WHERE user_id=$1",[t.rows[0].user_id]);
+   await client.query("DELETE FROM mfa_login_challenges WHERE user_id=$1",[t.rows[0].user_id]);
    await client.query("COMMIT");res.json({message:"Password updated. Please sign in again."});
   }catch{if(client)await client.query("ROLLBACK").catch(()=>{});res.status(503).json({error:"Reset failed"})}finally{client?.release()}
  });
