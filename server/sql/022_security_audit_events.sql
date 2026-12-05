@@ -1,7 +1,7 @@
 -- Append-only, PII-minimized security and business audit trail.
 CREATE TABLE IF NOT EXISTS security_audit_events (
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
- actor_user_id bigint REFERENCES app_users(id) ON DELETE SET NULL,
+ actor_user_id bigint,
  action varchar(100) NOT NULL CHECK (action ~ '^[a-z][a-z0-9_.-]{2,99}$'),
  target_type varchar(64) NOT NULL CHECK (target_type ~ '^[a-z][a-z0-9_.-]{1,63}$'),
  target_id varchar(128),
