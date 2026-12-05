@@ -45,7 +45,8 @@ This is source-code implementation status, not production certification. CI and 
 - [ ] Configure mail delivery and test verification email end to end.
 - [ ] Enroll every existing administrator and store recovery codes securely.
 - [ ] Set `SRC_ADMIN_MFA_REQUIRED=true` only after all administrators have enrolled.
-- [x] Recent TOTP step-up for admin mutations under `/api/admin`, `/api/billing`, `/api/staff` and `/api/agent`; 10-minute expiry, shared rate limit and audit event.\n- [ ] Verify every high-risk route, including any privileged endpoint outside the covered API groups.
+- [x] Recent TOTP step-up for admin mutations under `/api/admin`, `/api/billing`, `/api/staff` and `/api/agent`; 10-minute expiry, shared rate limit and audit event.
+- [ ] Verify every high-risk route, including any privileged endpoint outside the covered API groups.
 - [ ] Audited MFA device reset/recovery support and PostgreSQL concurrency tests.
 - [ ] Session inventory, revoke-all, inactivity/absolute lifetime policy and JWT key rotation.
 
@@ -70,7 +71,8 @@ This is source-code implementation status, not production certification. CI and 
 - [ ] Review browser reports, tune allowed sources, then enforce CSP.
 - [ ] HSTS only after every production subdomain is verified HTTPS-only.
 - [ ] Verify exact CORS allowlist and trusted proxy chain.
-- [x] Add npm dependency audit, Gitleaks secret scan, Trivy container scan and weekly Dependabot updates.\n- [ ] Review latest scan results, remediate or document advisories, and pin GitHub Actions to immutable commit SHAs.
+- [x] Add npm dependency audit, Gitleaks secret scan, Trivy container scan and weekly Dependabot updates.
+- [ ] Review latest scan results, remediate or document advisories, and pin GitHub Actions to immutable commit SHAs.
 - [ ] Neon least-privilege roles, TLS, PITR/retention and tested restore.
 - [ ] Structured logs, request IDs, redaction, metrics and alerts.
 
