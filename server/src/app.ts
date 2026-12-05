@@ -37,6 +37,12 @@ export function createApp(pool:Pick<Pool,"query">,config:{adminToken?:string;cor
  app.use(express.json({limit:"100kb"}));
  const authLimiter=postgresRateLimit(pool as Pool,{windowSeconds:900,limit:8,scope:"auth"});
  app.use(["/api/auth/login","/api/auth/register","/api/auth/password/forgot","/api/auth/password/reset"],authLimiter);
+ // Separate shared buckets protect higher-cost and privilege-bearing operations across instances.
+ const schemePaymentLimiter=postgresRateLimit(pool as Pool,{windowSeconds:900,limit:5,scope:"scheme.payment"});
+ app.use("/api/scheme/payments",schemePaymentLimiter);
+ const adminMutationLimiter=postgresRateLimit(pool as Pool,{windowSeconds:900,limit:30,scope:"admin.mutation"});
+ app.use("/api/admin",adminMutationLimiter);
+ app.use("/api/staff",postgresRateLimit(pool as Pool,{windowSeconds:900,limit:40,scope:"staff.mutation"}));
 
  const admin=requireRole(pool as Pool,["ADMIN"]);
 
