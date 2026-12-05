@@ -10,7 +10,7 @@
 
 SRC has useful security foundations: server-side role checks backed by active database sessions, scrypt password hashing, signed 12-hour JWTs with revocable session digests, strict Zod validation in key flows, parameterized SQL, Helmet, selected rate limits, AES-256-GCM PAN encryption, raw-body Razorpay webhook verification, scheme-event deduplication, and a fail-closed TEST-only scheme payment gate.
 
-**SRC is not yet cleared for production customer data or live payments.** This branch adds atomic standard-payment webhook event reservation + order capture and an append-only audit-event store with allowlisted metadata. Admin MFA, account email verification, distributed rate limiting outside the auth routes, broad audit coverage, explicit browser CSP/HSTS policy, dependency/secret scanning, operational reconciliation, and backup/restore evidence remain incomplete or unverified.
+**SRC is not yet cleared for production customer data or live payments.** This branch adds atomic standard-payment webhook event reservation + order capture and an append-only audit-event store with allowlisted metadata. Admin MFA, account email verification, distributed rate limiting beyond the auth, scheme-payment, admin and staff route groups, broad audit coverage, explicit browser CSP/HSTS policy, dependency/secret scanning, operational reconciliation, and backup/restore evidence remain incomplete or unverified.
 
 ## Existing controls observed
 
