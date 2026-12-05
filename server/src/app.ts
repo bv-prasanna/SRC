@@ -24,7 +24,7 @@ import {billingRouter} from "./billing-admin.js";
 import {panEncryptionConfigured} from "./pan-security.js";
 import {staffAccessRouter} from "./staff-access.js";
 import {schemeFollowupsRouter} from "./scheme-followups.js";
-import {mfaRouter,mfaEncryptionConfigured} from "./mfa.js";
+import {mfaRouter,mfaEncryptionConfigured,requireRecentMfa} from "./mfa.js";
 export const catalogueSchema=z.object({name:z.string().trim().min(1).max(150),category:z.string().trim().min(1).max(100),description:z.string().max(1500).default(""),imageUrl:z.string().url().refine(s=>s.startsWith("https://")).optional().nullable(),demoVideoUrl:z.string().url().refine(s=>s.startsWith("https://")).optional().nullable(),published:z.boolean().default(false),fireworks:z.boolean().default(true),sectionSlug:z.string().regex(/^[a-z][a-z0-9-]{1,63}$/).default('crackers'),pricePaise:z.number().int().min(0).default(0)}).superRefine((p,ctx)=>{
  if(p.sectionSlug==="scheme")ctx.addIssue({code:"custom",message:"Scheme is not a merchandise catalogue",path:["sectionSlug"]});
  if(p.sectionSlug==="crackers"&&!p.fireworks)ctx.addIssue({code:"custom",message:"Crackers entries must be fireworks catalogue items",path:["fireworks"]});
@@ -53,12 +53,14 @@ export function createApp(pool:Pick<Pool,"query">,config:{adminToken?:string;cor
  app.use(express.json({limit:"100kb"}));
  const authLimiter=postgresRateLimit(pool as Pool,{windowSeconds:900,limit:8,scope:"auth"});
  app.use(["/api/auth/login","/api/auth/register","/api/auth/password/forgot","/api/auth/password/reset","/api/auth/email/resend","/api/auth/email/verify"],authLimiter);
- app.use(["/api/auth/mfa/enroll","/api/auth/mfa/confirm","/api/auth/mfa/verify"],postgresRateLimit(pool as Pool,{windowSeconds:900,limit:8,scope:"auth.mfa"}));
+ app.use(["/api/auth/mfa/enroll","/api/auth/mfa/confirm","/api/auth/mfa/verify","/api/auth/mfa/step-up"],postgresRateLimit(pool as Pool,{windowSeconds:900,limit:8,scope:"auth.mfa"}));
  // Separate shared buckets protect higher-cost and privilege-bearing operations across instances.
  const schemePaymentLimiter=postgresRateLimit(pool as Pool,{windowSeconds:900,limit:5,scope:"scheme.payment"});
  app.use("/api/scheme/payments",schemePaymentLimiter);
  const adminMutationLimiter=postgresRateLimit(pool as Pool,{windowSeconds:900,limit:30,scope:"admin.mutation"});
  app.use("/api/admin",adminMutationLimiter);
+ const recentAdminMfa=requireRecentMfa(pool as Pool);
+ app.use("/api/admin",(req,res,next)=>{if(["POST","PUT","PATCH","DELETE"].includes(req.method))recentAdminMfa(req,res,next);else next()});
  app.use("/api/staff",postgresRateLimit(pool as Pool,{windowSeconds:900,limit:40,scope:"staff.mutation"}));
 
  const admin=requireRole(pool as Pool,["ADMIN"]);
@@ -67,7 +69,7 @@ export function createApp(pool:Pick<Pool,"query">,config:{adminToken?:string;cor
  app.get("/health",(_req,res)=>res.json({status:"ok"}));
  app.get("/ready",async(_req,res)=>{
   try{
-   const q=await pool.query("SELECT to_regclass('public.business_sections') IS NOT NULL AS sections, to_regclass('public.app_users') IS NOT NULL AS identity, to_regclass('public.user_staff_scopes') IS NOT NULL AS staff_scopes, to_regclass('public.src_scheme_plans') IS NOT NULL AS schemes, to_regclass('public.src_tax_rules') IS NOT NULL AS billing, to_regclass('public.operations_tasks') IS NOT NULL AS operations, to_regclass('public.security_audit_events') IS NOT NULL AS security_audit, to_regclass('public.src_rate_limit_buckets') IS NOT NULL AS rate_limits, to_regclass('public.email_verification_tokens') IS NOT NULL AS email_verification, to_regclass('public.mfa_login_challenges') IS NOT NULL AS mfa_challenges, to_regclass('public.user_mfa_recovery_codes') IS NOT NULL AS mfa_recovery, to_regclass('public.security_csp_reports') IS NOT NULL AS csp_reports, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='app_users' AND column_name='email_verified_at') AS email_verified_column, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='app_users' AND column_name='mfa_enabled') AS mfa_enabled_column, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='festival_members' AND column_name='pan_ciphertext') AS scheme_kyc");
+   const q=await pool.query("SELECT to_regclass('public.business_sections') IS NOT NULL AS sections, to_regclass('public.app_users') IS NOT NULL AS identity, to_regclass('public.user_staff_scopes') IS NOT NULL AS staff_scopes, to_regclass('public.src_scheme_plans') IS NOT NULL AS schemes, to_regclass('public.src_tax_rules') IS NOT NULL AS billing, to_regclass('public.operations_tasks') IS NOT NULL AS operations, to_regclass('public.security_audit_events') IS NOT NULL AS security_audit, to_regclass('public.src_rate_limit_buckets') IS NOT NULL AS rate_limits, to_regclass('public.email_verification_tokens') IS NOT NULL AS email_verification, to_regclass('public.mfa_login_challenges') IS NOT NULL AS mfa_challenges, to_regclass('public.user_mfa_recovery_codes') IS NOT NULL AS mfa_recovery, to_regclass('public.security_csp_reports') IS NOT NULL AS csp_reports, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='user_sessions' AND column_name='step_up_at') AS step_up_column, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='app_users' AND column_name='email_verified_at') AS email_verified_column, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='app_users' AND column_name='mfa_enabled') AS mfa_enabled_column, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='festival_members' AND column_name='pan_ciphertext') AS scheme_kyc");
    const all=q.rows[0];
    if(!all||!Object.values(all).every(Boolean)){res.status(503).json({status:"schema_not_ready"});return}
    if(!panEncryptionConfigured()){res.status(503).json({status:"scheme_encryption_key_not_ready"});return}
