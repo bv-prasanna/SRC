@@ -5,6 +5,7 @@ import type {Pool,PoolClient} from "pg";
 import type {RequestHandler} from "express";
 import {requireRole} from "./access.js";
 import {quoteFromDb} from "./billing.js";
+import {writeAuditEvent} from "./audit.js";
 
 export const checkoutSchema=z.object({
  sectionSlug:z.enum(["housekeeping","stationery"]),
@@ -69,6 +70,8 @@ export async function captureConfirmedPayment(db:Pool,rzOrder:string,rzPayment:s
    await c.query("INSERT INTO stock_movements(stock_level_id,delta,reason) VALUES($1,$2,$3)",[item.stock_level_id,-item.qty,"Paid SRC order "+order.id]);
   }
   await c.query("UPDATE customer_orders SET status='PAID',paid_at=now(),razorpay_payment_id=$1 WHERE id=$2",[rzPayment,order.id]);
+  await writeAuditEvent(c,{action:"payment.captured",targetType:"order",targetId:order.id,
+   metadata:{providerPaymentId:rzPayment,amountPaise:amount,currency}});
   await c.query("INSERT INTO operations_tasks(order_id,task_kind) VALUES($1,'PROCUREMENT') ON CONFLICT (order_id,task_kind) DO NOTHING",[order.id]);
   // DRAFT until seller GSTIN, HSN and tax split are configured and validated.
   const seller=(await c.query("SELECT seller_name,seller_gstin,seller_state_code,invoice_prefix,email_invoices FROM src_billing_settings WHERE id=1")).rows[0];
