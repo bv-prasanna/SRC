@@ -24,7 +24,7 @@ import {billingRouter} from "./billing-admin.js";
 import {panEncryptionConfigured} from "./pan-security.js";
 import {staffAccessRouter} from "./staff-access.js";
 import {schemeFollowupsRouter} from "./scheme-followups.js";
-import {mfaRouter} from "./mfa.js";
+import {mfaRouter,mfaEncryptionConfigured} from "./mfa.js";
 export const catalogueSchema=z.object({name:z.string().trim().min(1).max(150),category:z.string().trim().min(1).max(100),description:z.string().max(1500).default(""),imageUrl:z.string().url().refine(s=>s.startsWith("https://")).optional().nullable(),demoVideoUrl:z.string().url().refine(s=>s.startsWith("https://")).optional().nullable(),published:z.boolean().default(false),fireworks:z.boolean().default(true),sectionSlug:z.string().regex(/^[a-z][a-z0-9-]{1,63}$/).default('crackers'),pricePaise:z.number().int().min(0).default(0)}).superRefine((p,ctx)=>{
  if(p.sectionSlug==="scheme")ctx.addIssue({code:"custom",message:"Scheme is not a merchandise catalogue",path:["sectionSlug"]});
  if(p.sectionSlug==="crackers"&&!p.fireworks)ctx.addIssue({code:"custom",message:"Crackers entries must be fireworks catalogue items",path:["fireworks"]});
@@ -51,10 +51,11 @@ export function createApp(pool:Pick<Pool,"query">,config:{adminToken?:string;cor
  app.get("/health",(_req,res)=>res.json({status:"ok"}));
  app.get("/ready",async(_req,res)=>{
   try{
-   const q=await pool.query("SELECT to_regclass('public.business_sections') IS NOT NULL AS sections, to_regclass('public.app_users') IS NOT NULL AS identity, to_regclass('public.user_staff_scopes') IS NOT NULL AS staff_scopes, to_regclass('public.src_scheme_plans') IS NOT NULL AS schemes, to_regclass('public.src_tax_rules') IS NOT NULL AS billing, to_regclass('public.operations_tasks') IS NOT NULL AS operations, to_regclass('public.security_audit_events') IS NOT NULL AS security_audit, to_regclass('public.src_rate_limit_buckets') IS NOT NULL AS rate_limits, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='festival_members' AND column_name='pan_ciphertext') AS scheme_kyc");
+   const q=await pool.query("SELECT to_regclass('public.business_sections') IS NOT NULL AS sections, to_regclass('public.app_users') IS NOT NULL AS identity, to_regclass('public.user_staff_scopes') IS NOT NULL AS staff_scopes, to_regclass('public.src_scheme_plans') IS NOT NULL AS schemes, to_regclass('public.src_tax_rules') IS NOT NULL AS billing, to_regclass('public.operations_tasks') IS NOT NULL AS operations, to_regclass('public.security_audit_events') IS NOT NULL AS security_audit, to_regclass('public.src_rate_limit_buckets') IS NOT NULL AS rate_limits, to_regclass('public.email_verification_tokens') IS NOT NULL AS email_verification, to_regclass('public.mfa_login_challenges') IS NOT NULL AS mfa_challenges, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='festival_members' AND column_name='pan_ciphertext') AS scheme_kyc");
    const all=q.rows[0];
    if(!all||!Object.values(all).every(Boolean)){res.status(503).json({status:"schema_not_ready"});return}
    if(!panEncryptionConfigured()){res.status(503).json({status:"scheme_encryption_key_not_ready"});return}
+   if(!mfaEncryptionConfigured()){res.status(503).json({status:"mfa_encryption_key_not_ready"});return}
    res.json({status:"ready"});
   }catch{res.status(503).json({status:"database_unavailable"})}
  });
