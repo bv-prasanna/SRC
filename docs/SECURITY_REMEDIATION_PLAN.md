@@ -18,7 +18,7 @@ This is source-code implementation status, not production certification. CI and 
 | Standard payment webhook transaction | Implemented on branch | Event reservation and capture share transaction; PostgreSQL concurrency tests remain |
 | Audit event foundation | Implemented on branch | Append-only table, trigger, allowlisted writer; broaden event coverage |
 | CodeQL | Workflow added | Initial run succeeded; latest head checks pending and findings need triage |
-| Administrator MFA | TOTP flow implemented on branch | Encrypted seeds, one-time recovery codes, login challenge and replay protection; staged enforcement, step-up and UAT remain |
+| Administrator MFA | TOTP flow implemented on branch | Encrypted seeds, one-time recovery codes, login challenge, replay protection and 10-minute step-up for `/api/admin` mutations; extend to privileged non-admin routes and complete UAT |
 | New-account email verification | Implemented on branch | Hashed one-time 24-hour tokens, resend API and verification page; SMTP end-to-end test remains |
 | Shared rate limiting | Implemented on branch | PostgreSQL buckets for auth, MFA, scheme payment, admin and staff; multi-instance tests and cleanup remain |
 | CSP/HSTS | CSP report-only implemented | Privacy-minimized collector and report storage; tune/enforce CSP; HSTS deferred pending HTTPS verification |
@@ -45,7 +45,7 @@ This is source-code implementation status, not production certification. CI and 
 - [ ] Configure mail delivery and test verification email end to end.
 - [ ] Enroll every existing administrator and store recovery codes securely.
 - [ ] Set `SRC_ADMIN_MFA_REQUIRED=true` only after all administrators have enrolled.
-- [ ] Step-up authentication for role changes, PAN access/export and payment administration.
+- [x] Recent TOTP step-up for `/api/admin` mutations; 10-minute expiry, shared rate limit and audit event.\n- [ ] Extend step-up to privileged mutations outside `/api/admin` and verify every high-risk route.
 - [ ] Audited MFA device reset/recovery support and PostgreSQL concurrency tests.
 - [ ] Session inventory, revoke-all, inactivity/absolute lifetime policy and JWT key rotation.
 
@@ -85,7 +85,7 @@ This is source-code implementation status, not production certification. CI and 
 
 ## Migration and environment prerequisites
 
-This branch adds migrations `022`–`026`: audit events, shared rate limits, email verification, administrator MFA and CSP reports. Back up the non-production database, inspect the migration ledger and run `npm run migrate` from `server/`. The API readiness check requires the new tables.
+This branch adds migrations `022`–`027`: audit events, shared rate limits, email verification, administrator MFA and CSP reports. Back up the non-production database, inspect the migration ledger and run `npm run migrate` from `server/`. The API readiness check requires the new tables.
 
 Configure:
 - `SRC_MFA_ENCRYPTION_KEY`: 32 random bytes encoded as 64 hex characters; back it up securely.
