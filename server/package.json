@@ -14,7 +14,8 @@
     "migrate": "tsx src/migrate.ts",
     "seed:demo": "tsx src/seed-demo.ts",
     "bootstrap:superadmin": "tsx src/bootstrap-superadmin.ts",
-    "recover:superadmin": "tsx src/recover-superadmin.ts"
+    "recover:superadmin": "tsx src/recover-superadmin.ts",
+    "maintenance:cleanup": "tsx src/maintenance.ts"
   },
   "dependencies": {
     "express": "^4.21.2",
