@@ -36,7 +36,7 @@ The versioned migration runner is implemented in server/src/migrate.ts with advi
 - AES-256-GCM PAN encryption and masked display helper
 - Razorpay raw-body webhook signature checks; standard-order capture/event reservation now atomic on the security branch
 - Shared PostgreSQL fixed-window rate limiting for auth, MFA, scheme-payment, admin and staff routes on the security branch
-- TOTP MFA for Admin/Super Admin with encrypted secrets, single-use recovery codes, login challenge, 10-minute admin mutation step-up and staged enforcement
+- TOTP MFA for Admin/Super Admin with encrypted secrets, single-use recovery codes, login challenge, 10-minute admin mutation step-up across admin, billing, staff and agent API groups and staged enforcement
 - New-customer email verification with one-time expiring tokens and verification landing page
 - CSP report-only baseline with privacy-minimized API report collector
 - Append-only audit event store foundation; payment-capture audit record
