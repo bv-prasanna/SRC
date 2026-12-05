@@ -12,7 +12,7 @@ async function api(path,options={}){
 }
 $("loginForm").onsubmit=async e=>{
  e.preventDefault();
- try{const d=await api("/api/auth/login",{method:"POST",body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});
+ try{const d=await window.SRCAdminSecurity.login(api,Object.fromEntries(new FormData(e.target)));
  if(!["ADMIN","SUPER_ADMIN"].includes(d.user?.role))throw Error("Admin role required");
  token=d.token;$("loginPanel").classList.add("hide");$("workspace").classList.remove("hide");$("logout").classList.remove("hide");e.target.reset();await showTab("taxes")}
  catch(err){message(err.message,true)}
