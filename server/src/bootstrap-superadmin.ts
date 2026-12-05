@@ -22,7 +22,7 @@ try{
  const occupied=await client.query("SELECT id FROM app_users WHERE email=$1",[email]);
  if(occupied.rowCount)throw Error("Bootstrap email is already registered. Use a new email to prevent account takeover.");
  const hash=await hashPassword(password);
- await client.query("INSERT INTO app_users(email,password_hash,role,active) VALUES($1,$2,'SUPER_ADMIN',true)",[email,hash]);
+ await client.query("INSERT INTO app_users(email,password_hash,role,active,email_verified_at) VALUES($1,$2,'SUPER_ADMIN',true,now())",[email,hash]);
  await client.query("COMMIT");
  console.log("First SRC Super Admin created:",email,"(credentials not logged)");
 }catch(err){if(client)await client.query("ROLLBACK").catch(()=>{});console.error("Bootstrap stopped:",err instanceof Error?err.message:"Unknown failure");process.exitCode=1}
