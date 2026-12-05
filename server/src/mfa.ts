@@ -121,7 +121,7 @@ export function mfaRouter(db:Pool){
    if(step!==null)await client.query("UPDATE app_users SET mfa_last_used_step=$1 WHERE id=$2",[step,user.id]);
    await client.query("DELETE FROM mfa_login_challenges WHERE token_hash=$1",[digestToken(v.data.challengeToken)]);
    const jti=newJti(),token=issueJwt(Number(user.id),jti);
-   await client.query("INSERT INTO user_sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '12 hours')",[digestToken(jti),user.id]);
+   await client.query("INSERT INTO user_sessions(token_hash,user_id,expires_at,step_up_at) VALUES($1,$2,now()+interval '12 hours',CASE WHEN $3 IN ('ADMIN','SUPER_ADMIN') THEN now() ELSE NULL END)",[digestToken(jti),user.id,user.role]);
    await writeAuditEvent(client,{actorUserId:user.id,action:"security.mfa_login_succeeded",targetType:"user",targetId:user.id});
    await client.query("COMMIT");res.setHeader("Cache-Control","no-store");
    res.json({token,tokenType:"Bearer",expiresInSeconds:JWT_MAX_AGE_SECONDS,user:{id:user.id,email:user.email,role:user.role}});
