@@ -20,7 +20,7 @@ This is a source/CI status, not a production certification. Percentages are not 
 | CodeQL | Workflow added in PR #14 | Initial PR run succeeded; triage findings and enable repository alerts |
 | Admin MFA | Not implemented | Mandatory TOTP/WebAuthn, recovery and step-up |
 | Email verification | Not implemented | Single-use expiring token, generic responses and resend throttling |
-| Shared/distributed rate limiting | Not implemented | PostgreSQL-backed atomic counters, multi-instance tests |
+| Shared/distributed rate limiting | Implemented for auth routes on security branch | migration 023 + atomic PostgreSQL fixed-window counters; CI unit tests; multi-instance integration verification remains |
 | CSP/HSTS | Not implemented | Inventory scripts/origins, report-only, enforce CSP; HSTS only after HTTPS validation |
 | Supply-chain scans | Partial | CodeQL only; add dependency review, secret scanning and image scan |
 | Recovery/operations | Unverified | Neon PITR, restore drill, alerting and incident runbooks |
@@ -47,7 +47,8 @@ This is a source/CI status, not a production certification. Percentages are not 
 - [ ] Negative tests for bypass, replay, expired challenge, recovery and session revocation.
 
 ### Gate C — abuse prevention and audit coverage
-- [ ] Shared PostgreSQL rate limiter with atomic upsert/window logic.
+- [x] Shared PostgreSQL rate limiter with atomic fixed-window upsert for authentication routes (migration 023).
+- [ ] Expand shared throttling to password recovery, scheme-payment initiation and sensitive admin mutations, with multi-instance verification.
 - [ ] Separate limits for login, registration, reset, verification, OTP, payment and admin operations.
 - [ ] Account/IP combination controls, lockout safeguards and privacy-conscious retention.
 - [ ] Audit login success/failure, role/scope changes, KYC/PAN access, exports, scheme changes, refunds and admin actions.
@@ -80,6 +81,10 @@ This is a source/CI status, not a production certification. Percentages are not 
 - [ ] UAT sign-off, deployment/rollback runbooks and incident response drill.
 - [ ] Provider/legal written approval before any live scheme or fireworks-related collection.
 - [ ] Live payment feature flags remain false until all approvals and release gates pass.
+
+## Migration prerequisites
+
+The current security branch adds additive migrations `022_security_audit_events.sql` and `023_shared_rate_limits.sql`. Before deploying the branch to the existing Render API, apply migrations 022 and 023 to the intended non-production database using the established migration runner and a verified backup. The authentication middleware now fails closed with HTTP 503 if the shared rate-limit table is absent or unavailable; do not deploy the code before migration 023 is applied. Validate the migration ledger and `/ready` after the migration. Do not apply these migrations to production without a reviewed change/backup/rollback plan.
 
 ## Release safety invariants
 
