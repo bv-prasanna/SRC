@@ -17,7 +17,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/003_scheme_drafts.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/004_content.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/005_standard_orders.sql
 ```
-A proper versioned migration runner, atomic migrations, rollback and schema drift checks remain necessary before production.
+The versioned migration runner is implemented in server/src/migrate.ts with advisory locking and a migration ledger. Current security branch adds migrations 022 (append-only audit events) and 023 (shared PostgreSQL auth throttling). Back up first, inspect the ledger and apply through npm run migrate; verify /ready after applying. A tested rollback/schema-drift process remains required before production.
 
 ## Current Node routes
 - GET /health
@@ -30,14 +30,23 @@ A proper versioned migration runner, atomic migrations, rollback and schema drif
 - POST /api/enquiries (only housekeeping/stationery; enquiry is not a sale)
 - Admin product CRUD, section create/update, content creation, internal scheme draft management, enquiry listing
 
+## Security controls currently present
+- scrypt password hashes, signed JWTs and database-backed session revocation
+- Database-backed role checks and staff section scopes
+- AES-256-GCM PAN encryption and masked display helper
+- Razorpay raw-body webhook signature checks; standard-order capture/event reservation now atomic on the security branch
+- Shared PostgreSQL fixed-window rate limiting for auth routes on the security branch
+- Append-only audit event store foundation; payment-capture audit record
+- CodeQL workflow for JavaScript/TypeScript and Java
+
 ## Critical unfinished work
-- Strong account authentication, password reset, customer/agent RBAC and MFA
+- Mandatory MFA for Admin/Super Admin, email verification and MFA recovery
 - Persistent admin screens integrated with Node APIs; current demo role picker is not authentication
 - Product categorization and product administration UX for three sections
 - Stock availability, tax invoicing, customer addresses, delivery coverage and returns
 - Housekeeping/stationery cart with authenticated checkout, gateway, refund, reconciliation and fulfillment
-- Robust API/security tests, migrations, measured coverage, real browser UAT
+- Broader security audit coverage, distributed throttling on all sensitive routes, CSP/HSTS rollout, role/object-scope matrix, concurrency integration tests, measured coverage and real browser UAT
 - Deployment to srcenterprises.in, DNS, backups and monitoring
 - Crackers scheme requires independent legal review and payment-provider written permission before activation
 
-Never expose the current single admin bearer token to browser users; it is for backend development only.
+Never expose server secrets, bearer tokens or provider credentials to browser users. Do not deploy this branch until migrations 022 and 023 are applied to the UAT database; /ready now checks these security schema requirements. Live payments remain disabled.
