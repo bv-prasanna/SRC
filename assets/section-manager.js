@@ -30,7 +30,7 @@ function switchSection(slug){
 $("loginForm").onsubmit=async e=>{
  e.preventDefault();const f=e.currentTarget;let auth="";
  try{
-  const d=Object.fromEntries(new FormData(f));const response=await api("/api/auth/login",{method:"POST",body:JSON.stringify(d)});
+  const d=Object.fromEntries(new FormData(f));const response=await window.SRCAdminSecurity.login(api,d);
   auth=response.token;token=auth;
   const access=await api("/api/staff/scopes");sections=access.sections.filter(x=>access.isAdmin||access.scopes.includes("section:"+x.slug));
   if(!sections.length){token="";throw Error("No store section assigned. Ask SRC Super Admin to grant section access.")}
