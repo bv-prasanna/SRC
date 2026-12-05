@@ -9,7 +9,7 @@ export function postgresRateLimit(db:Pick<Pool,"query">,options:{windowSeconds:n
   const digest=createHash("sha256").update(options.scope+"\0"+clientAddress).digest("hex");
   try{
    const result=await db.query(
-    "INSERT INTO src_rate_limit_buckets(bucket_key,window_start,hits,expires_at) VALUES($1,to_timestamp(floor(extract(epoch FROM now())/$2)*$2),1,to_timestamp((floor(extract(epoch FROM now())/$2)+1)*$2)) ON CONFLICT(bucket_key,window_start) DO UPDATE SET hits=src_rate_limit_buckets.hits+1 RETURNING hits,window_start",
+    "INSERT INTO src_rate_limit_buckets(bucket_key,window_start,hits,expires_at) VALUES($1,to_timestamp(floor(extract(epoch FROM now())/$2::double precision)*$2::double precision),1,to_timestamp((floor(extract(epoch FROM now())/$2::double precision)+1)*$2::double precision)) ON CONFLICT(bucket_key,window_start) DO UPDATE SET hits=src_rate_limit_buckets.hits+1 RETURNING hits,window_start",
     [digest,options.windowSeconds]
    );
    const hits=Number(result.rows[0]?.hits||0);
