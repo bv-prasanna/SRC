@@ -4,7 +4,7 @@ import {postgresRateLimit} from "./rate-limit.js";
 
 function response(){
  const state:any={headers:{},statusCode:200,body:null};
- return {state,setHeader:(k:string,v:string)=>state.headers[k]=v,status:(n:number)=>{state.statusCode=n;return this},json:(v:any)=>{state.body=v;return this}};
+ return {state,setHeader:(k:string,v:string)=>{state.headers[k]=v},status(n:number){state.statusCode=n;return this},json(v:any){state.body=v;return this}};
 }
 test("PostgreSQL rate limiter allows requests within shared quota",async()=>{
  let next=0;
