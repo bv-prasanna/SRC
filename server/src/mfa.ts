@@ -4,6 +4,7 @@ import type {Pool} from "pg";
 import {z} from "zod";
 import {digestToken,requireAuthenticated,requireRole} from "./access.js";
 import {writeAuditEvent} from "./audit.js";
+import {issueJwt,newJti,JWT_MAX_AGE_SECONDS} from "./jwt.js";
 
 function encryptionKey(){
  const raw=process.env.SRC_MFA_ENCRYPTION_KEY||"";
@@ -51,12 +52,6 @@ export function totpStep(secret:string,code:string,now=Date.now()):number|null{
 }
 const confirmSchema=z.object({code:z.string().regex(/^\d{6}$/)});
 const verifySchema=z.object({challengeToken:z.string().regex(/^[a-f0-9]{64}$/),code:z.string().min(6).max(32)});
-function issueSession(db:Pool,user:any){
- const {issueJwt,newJti,JWT_MAX_AGE_SECONDS}=require("./jwt.js") as typeof import("./jwt.js");
- const jti=newJti(),token=issueJwt(Number(user.id),jti);
- return db.query("INSERT INTO user_sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '12 hours')",[digestToken(jti),user.id])
-  .then(()=>({token,tokenType:"Bearer",expiresInSeconds:JWT_MAX_AGE_SECONDS,user:{id:user.id,email:user.email,role:user.role}}));
-}
 export function mfaRouter(db:Pool){
  const r=Router(),admin=requireRole(db,["ADMIN"]),authenticated=requireAuthenticated(db);
  r.post("/api/auth/mfa/enroll",admin,async(_req,res)=>{
@@ -108,7 +103,6 @@ export function mfaRouter(db:Pool){
    if(!accepted){await client.query("ROLLBACK");res.status(401).json({error:"Invalid or already-used authenticator code"});return}
    if(step!==null)await client.query("UPDATE app_users SET mfa_last_used_step=$1 WHERE id=$2",[step,user.id]);
    await client.query("DELETE FROM mfa_login_challenges WHERE token_hash=$1",[digestToken(v.data.challengeToken)]);
-   const {issueJwt,newJti,JWT_MAX_AGE_SECONDS}=await import("./jwt.js");
    const jti=newJti(),token=issueJwt(Number(user.id),jti);
    await client.query("INSERT INTO user_sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '12 hours')",[digestToken(jti),user.id]);
    await writeAuditEvent(client,{actorUserId:user.id,action:"security.mfa_login_succeeded",targetType:"user",targetId:user.id});
