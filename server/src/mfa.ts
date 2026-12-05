@@ -26,15 +26,17 @@ function base32Decode(input:string){
  }
  return Buffer.from(out);
 }
-export function encryptMfaSecret(secret:string){
+export function encryptMfaSecret(secret:string,userId:number){
  const iv=randomBytes(12),cipher=createCipheriv("aes-256-gcm",encryptionKey(),iv);
+ cipher.setAAD(Buffer.from("src-admin-mfa:"+userId));
  const encrypted=Buffer.concat([cipher.update(secret,"utf8"),cipher.final()]);
  return [iv.toString("hex"),cipher.getAuthTag().toString("hex"),encrypted.toString("hex")].join(":");
 }
-export function decryptMfaSecret(value:string){
+export function decryptMfaSecret(value:string,userId:number){
  const [iv,tag,data]=value.split(":");
  if(!/^[a-f0-9]{24}$/.test(iv)||!/^[a-f0-9]{32}$/.test(tag)||!/^[a-f0-9]+$/.test(data))throw Error("INVALID_MFA_CIPHERTEXT");
  const decipher=createDecipheriv("aes-256-gcm",encryptionKey(),Buffer.from(iv,"hex"));
+ decipher.setAAD(Buffer.from("src-admin-mfa:"+userId));
  decipher.setAuthTag(Buffer.from(tag,"hex"));
  return Buffer.concat([decipher.update(Buffer.from(data,"hex")),decipher.final()]).toString("utf8");
 }
@@ -57,7 +59,7 @@ export function mfaRouter(db:Pool){
  const r=Router(),admin=requireRole(db,["ADMIN"]),authenticated=requireAuthenticated(db);
  r.post("/api/auth/mfa/enroll",admin,async(_req,res)=>{
   try{
-   const secret=base32Encode(randomBytes(20)),encrypted=encryptMfaSecret(secret);
+   const secret=base32Encode(randomBytes(20)),encrypted=encryptMfaSecret(secret,Number(res.locals.user.id));
    await db.query("UPDATE app_users SET mfa_pending_secret_ciphertext=$1 WHERE id=$2",[encrypted,res.locals.user.id]);
    const issuer="SRC Enterprises",label=encodeURIComponent(res.locals.user.email);
    const uri="otpauth://totp/"+encodeURIComponent(issuer)+":"+label+"?secret="+secret+"&issuer="+encodeURIComponent(issuer)+"&algorithm=SHA1&digits=6&period=30";
@@ -71,7 +73,7 @@ export function mfaRouter(db:Pool){
    await client.query("BEGIN");
    const q=await client.query("SELECT id,role,mfa_pending_secret_ciphertext FROM app_users WHERE id=$1 AND active=true FOR UPDATE",[res.locals.user.id]);
    const user=q.rows[0];if(!user||!["ADMIN","SUPER_ADMIN"].includes(user.role)||!user.mfa_pending_secret_ciphertext){await client.query("ROLLBACK");res.status(400).json({error:"Start MFA enrollment first"});return}
-   const secret=decryptMfaSecret(user.mfa_pending_secret_ciphertext),step=totpStep(secret,v.data.code);
+   const secret=decryptMfaSecret(user.mfa_pending_secret_ciphertext,Number(user.id)),step=totpStep(secret,v.data.code);
    if(step===null){await client.query("ROLLBACK");res.status(400).json({error:"Authenticator code is invalid or expired"});return}
    const codes=Array.from({length:10},()=>randomBytes(8).toString("hex").toUpperCase());
    await client.query("DELETE FROM user_mfa_recovery_codes WHERE user_id=$1",[user.id]);
@@ -94,7 +96,7 @@ export function mfaRouter(db:Pool){
    const user=q.rows[0];if(!user||!user.mfa_enabled||!user.mfa_secret_ciphertext){await client.query("ROLLBACK");res.status(401).json({error:"MFA is not configured"});return}
    let accepted=false,step:number|null=null;
    if(/^\d{6}$/.test(v.data.code)){
-    step=totpStep(decryptMfaSecret(user.mfa_secret_ciphertext),v.data.code);
+    step=totpStep(decryptMfaSecret(user.mfa_secret_ciphertext,Number(user.id)),v.data.code);
     accepted=step!==null&&step>Number(user.mfa_last_used_step||0);
    }else{
     const hash=digestToken(v.data.code.toUpperCase());
