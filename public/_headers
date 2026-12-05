@@ -4,3 +4,10 @@
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+/verify-email.html
+  Cache-Control: no-store
+  Referrer-Policy: no-referrer
+
+/reset.html
+  Cache-Control: no-store
+  Referrer-Policy: no-referrer
