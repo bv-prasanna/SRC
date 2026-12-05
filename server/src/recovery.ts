@@ -5,6 +5,7 @@ import nodemailer from "nodemailer";
 import type {Pool} from "pg";
 import {digestToken} from "./access.js";
 import {hashPassword} from "./identity.js";
+import {writeAuditEvent} from "./audit.js";
 const emailSchema=z.object({email:z.string().email().max(254).transform(v=>v.toLowerCase())});
 const resetSchema=z.object({token:z.string().regex(/^[a-f0-9]{64}$/),password:z.string().min(12).max(128)});
 const smtpAvailable=()=>!!(process.env.SMTP_HOST&&process.env.SMTP_FROM&&process.env.APP_PUBLIC_URL);
@@ -56,6 +57,7 @@ export function recoveryRouter(db:Pool){
    await client.query("UPDATE password_reset_tokens SET used_at=now() WHERE token_hash=$1",[digestToken(v.data.token)]);
    await client.query("DELETE FROM user_sessions WHERE user_id=$1",[t.rows[0].user_id]);
    await client.query("DELETE FROM mfa_login_challenges WHERE user_id=$1",[t.rows[0].user_id]);
+   await writeAuditEvent(client,{actorUserId:t.rows[0].user_id,action:"auth.password_reset",targetType:"user",targetId:t.rows[0].user_id});
    await client.query("COMMIT");res.json({message:"Password updated. Please sign in again."});
   }catch{if(client)await client.query("ROLLBACK").catch(()=>{});res.status(503).json({error:"Reset failed"})}finally{client?.release()}
  });
