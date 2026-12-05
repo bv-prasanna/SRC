@@ -69,6 +69,13 @@ const confirmSchema=z.object({code:z.string().regex(/^\d{6}$/)});
 const verifySchema=z.object({challengeToken:z.string().regex(/^[a-f0-9]{64}$/),code:z.string().min(6).max(32)});
 export function mfaRouter(db:Pool){
  const r=Router(),admin=requireRole(db,["ADMIN"]),authenticated=requireAuthenticated(db);
+ r.get("/api/auth/mfa/status",admin,async(_req,res)=>{
+  try{
+   const q=await db.query("SELECT u.mfa_enabled,(SELECT count(*)::int FROM user_mfa_recovery_codes c WHERE c.user_id=u.id AND c.used_at IS NULL) AS recovery_codes_remaining FROM app_users u WHERE u.id=$1 AND u.active=true",[res.locals.user.id]);
+   if(!q.rowCount){res.status(404).json({error:"Administrator account not found"});return}
+   res.setHeader("Cache-Control","no-store");res.json({enabled:q.rows[0].mfa_enabled===true,recoveryCodesRemaining:q.rows[0].recovery_codes_remaining});
+  }catch{res.status(503).json({error:"MFA status unavailable"})}
+ });
  r.post("/api/auth/mfa/enroll",admin,async(_req,res)=>{
   try{
    const secret=base32Encode(randomBytes(20)),encrypted=encryptMfaSecret(secret,Number(res.locals.user.id));
