@@ -35,6 +35,21 @@ export function createApp(pool:Pick<Pool,"query">,config:{adminToken?:string;cor
  const app=express();app.disable("x-powered-by");app.set("trust proxy",process.env.TRUST_PROXY==="true"?1:false);app.use(helmet());app.use(cors({origin:config.corsOrigin.split(",").map(s=>s.trim())}));
  app.post("/api/payments/webhook",express.raw({type:"application/json",limit:"128kb"}),paymentWebhook(pool as Pool));
  app.post("/api/scheme/payments/webhook",express.raw({type:"application/json",limit:"128kb"}),schemePaymentWebhook(pool as Pool));
+ app.post("/api/security/csp-report",postgresRateLimit(pool as Pool,{windowSeconds:60,limit:30,scope:"security.csp-report"}),express.json({type:["application/csp-report","application/reports+json","application/json"],limit:"16kb"}),async(req,res)=>{
+  const origin=(value:unknown)=>{if(typeof value!=="string"||value.length>2048)return null;try{const u=new URL(value);return u.protocol==="https:"?u.origin:null}catch{return null}};
+  const legacy=(req.body&&typeof req.body==="object"?(req.body as any)["csp-report"]:null);
+  const reports=Array.isArray(req.body)?req.body:[legacy||req.body];
+  try{
+   for(const item of reports.slice(0,10)){
+    const report=item?.body||item||{};
+    const directive=String(report["effective-directive"]||report.effectiveDirective||report["violated-directive"]||"unknown").slice(0,160);
+    const disposition=String(report.disposition||"report").slice(0,24);
+    await pool.query("INSERT INTO security_csp_reports(document_origin,blocked_origin,violated_directive,disposition) VALUES($1,$2,$3,$4)",
+     [origin(report["document-uri"]||report.documentURL),origin(report["blocked-uri"]||report.blockedURL),directive,disposition]);
+   }
+   res.status(204).end();
+  }catch{res.status(503).end()}
+ });
  app.use(express.json({limit:"100kb"}));
  const authLimiter=postgresRateLimit(pool as Pool,{windowSeconds:900,limit:8,scope:"auth"});
  app.use(["/api/auth/login","/api/auth/register","/api/auth/password/forgot","/api/auth/password/reset"],authLimiter);
