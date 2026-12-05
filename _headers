@@ -5,3 +5,10 @@
   X-Frame-Options: DENY
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(self)
   Cross-Origin-Resource-Policy: same-origin
+/verify-email.html
+  Cache-Control: no-store
+  Referrer-Policy: no-referrer
+
+/reset.html
+  Cache-Control: no-store
+  Referrer-Policy: no-referrer
