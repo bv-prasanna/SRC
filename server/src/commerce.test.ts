@@ -21,3 +21,21 @@ test("webhook HMAC uses original bytes and rejects tampering",()=>{
  assert.equal(validHmac(raw+" ",sig,"webhook-secret"),false);
  assert.equal(validHmac(raw,sig,""),false);
 });
+
+test("captureConfirmedPayment joins caller transaction and does not commit independently",async()=>{
+ const statements:string[]=[];
+ const client={query:async(sql:string)=>{
+  statements.push(sql);
+  if(sql.includes("SELECT id,status,amount_paise"))return {rowCount:1,rows:[{id:7,status:"PENDING_PAYMENT",amount_paise:2500,currency:"INR",razorpay_payment_id:null,quote_snapshot:{},coupon_code:null}]};
+  if(sql.includes("SELECT stock_level_id,qty"))return {rowCount:1,rows:[{stock_level_id:3,qty:1,product_id:9,name_snapshot:"Notebook",unit_price_paise:2500}]};
+  if(sql.includes("UPDATE stock_levels"))return {rowCount:1,rows:[{id:3}]};
+  if(sql.includes("SELECT seller_name"))return {rowCount:1,rows:[{invoice_prefix:"SRC"}]};
+  return {rowCount:1,rows:[]};
+ }};
+ const db={connect:async()=>{throw Error("must reuse transaction client")}};
+ const {captureConfirmedPayment}=await import("./commerce.js");
+ const result=await captureConfirmedPayment(db as any,"order_1","pay_1",2500,"INR",client as any);
+ assert.equal(result.status,"PAID");
+ assert.equal(statements.some(s=>s==="BEGIN"||s==="COMMIT"||s==="ROLLBACK"),false);
+ assert.equal(statements.some(s=>s.includes("INSERT INTO security_audit_events")),true);
+});

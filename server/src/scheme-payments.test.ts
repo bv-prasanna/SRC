@@ -29,7 +29,9 @@ test("scheme checkout proof binds membership and expires",()=>withGateway(()=>{
  assert.equal(verifySchemePaymentProof(code,proof),true);
  assert.equal(verifySchemePaymentProof("SRC-2027-FFFFFFFFFFFFFFFFFFFFFFFF",proof),false);
  assert.equal(verifySchemePaymentProof(code,"0."+proof.split(".")[1]),false);
- assert.equal(verifySchemePaymentProof(code,proof.slice(0,-1)+"0"),false);
+ assert.equal(verifySchemePaymentProof(code,proof.slice(0,-1)+(proof.endsWith("0")?"1":"0")),false);
+ const expired=(Math.floor(Date.now()/1000)-1)+"."+proof.split(".")[1];
+ assert.equal(verifySchemePaymentProof(code,expired),false);
 }));
 test("checkout HMAC cannot be forged or applied to another subscription",()=>withGateway(()=>{
  const id="pay_123456",sub="sub_123456";

@@ -1,28 +1,15 @@
-# SRC Enterprises: srcenterprises.in
+# SRC deployment guidance
 
-## Cloudflare Pages (static prototype)
+**Authoritative deployment runbook:** [DEPLOY_SRC_CLOUDFLARE.md](DEPLOY_SRC_CLOUDFLARE.md)
 
-The repository currently contains a browser-only prototype. **Do not treat the dashboard role selector as authentication** or enter actual personal/business data. No real payment or scheme enrollment is supported.
+This file is retained as a pointer for older links. The current architecture is a Cloudflare Pages static frontend, Render Node/Express API and PostgreSQL/Neon database for staging/UAT. Do not use the former browser-only prototype instructions below (retired).
 
-1. In Cloudflare, go to Workers & Pages → Create → Pages → Connect to Git.
-2. Choose GitHub repository `bv-prasanna/SRC` and branch `main`.
-3. Select a static HTML project (no framework). Build command: **leave blank**. Build output directory: **/** (repository root), if supported by the setup UI. For configurations requiring an output folder, set build command `mkdir -p dist && cp index.html dist/ && cp -r public/. dist/` and output directory `dist`.
-4. Deploy and verify the assigned `.pages.dev` URL before attaching the domain.
-5. Pages project → Custom domains → Add `srcenterprises.in` and optionally `www.srcenterprises.in`.
-6. If DNS is hosted at Cloudflare, follow the verified DNS records the dashboard generates. Do not overwrite existing mail MX/TXT records. Enable HTTPS and redirect HTTP to HTTPS.
-7. Add custom production analytics only after privacy/consent review.
-8. Check mobile/desktop views, navigation, metadata and all CMS demo tabs.
+Before any UAT deployment of the current security branch:
+1. Review PR #14 and wait for latest Static checks, Node backend verification, Cloudflare Pages build and CodeQL results.
+2. Back up the intended non-production database and inspect the migration ledger.
+3. Apply all pending migrations using cd server && npm run migrate. Migrations 022 and 023 add the audit event store and shared authentication rate-limit buckets. Migration 023 is required before auth endpoints can pass the shared throttle; /ready checks both.
+4. Confirm /ready returns {"status":"ready"} and test login, logout, password recovery and role-scoped pages.
+5. Keep all live payment flags disabled. Use Razorpay Test Mode only for controlled tests.
+6. Do not deploy the retained legacy Spring Boot backend.
 
-## Pre-production blockers
-
-- No backend, database, authentication or permission enforcement.
-- All admin data persists **only in localStorage**, so cannot be shared across devices.
-- No media upload, stock sync, invoicing or customer communications.
-- No actual payment integrations and no online fireworks checkout.
-- No completed integration, E2E or penetration testing.
-- Confirm retail licensing and legal review before publishing factual commercial claims.
-
-## Regulatory references
-
-- Supreme Court order (23 Oct 2018): https://api.sci.gov.in/supremecourt/2015/32461/32461_2015_Judgement_23-Oct-2018.pdf
-- PESO online sales circular (11 Apr 2023): https://peso.gov.in/sites/default/files/2023-04/ban%20on%20online%20sale%20of%20fw.pdf
+The application remains staging/UAT only. See SECURITY_REMEDIATION_PLAN.md for outstanding release gates and SECURITY_TEST_PLAN.md for required evidence.

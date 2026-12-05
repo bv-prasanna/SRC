@@ -4,15 +4,10 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"
 const inr=p=>"₹"+(Number(p||0)/100).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
 let token="",tab="taxes",rules=[],editing=null;
 function message(text,bad=false){$("notice").textContent=text;$("notice").className=bad?"error":""}
-async function api(path,options={}){
- const r=await fetch(base+path,{...options,headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{}),...(options.headers||{})}});
- const data=await r.json().catch(()=>({}));
- if(!r.ok)throw Error(data.error||"Request failed with status "+r.status);
- return data;
-}
+async function api(path,options={}){return window.SRCAdminSecurity.request(base,token,path,options)}
 $("loginForm").onsubmit=async e=>{
  e.preventDefault();
- try{const d=await api("/api/auth/login",{method:"POST",body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});
+ try{const d=await window.SRCAdminSecurity.login(api,Object.fromEntries(new FormData(e.target)));
  if(!["ADMIN","SUPER_ADMIN"].includes(d.user?.role))throw Error("Admin role required");
  token=d.token;$("loginPanel").classList.add("hide");$("workspace").classList.remove("hide");$("logout").classList.remove("hide");e.target.reset();await showTab("taxes")}
  catch(err){message(err.message,true)}

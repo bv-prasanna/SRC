@@ -11,7 +11,7 @@ Source code and *staging* deployment configuration only. Not deployed, not appro
 
 ## Staging prerequisites
 1. PostgreSQL database provisioned (do not use expiring free database for real customers).
-2. Run migrations 001–010 in order; the local Windows script handles Docker.
+2. Run all versioned migrations through the migration runner (cd server && npm run migrate) after a verified backup. The runner applies pending migrations in order. The security branch adds 022 (audit event store) and 023 (shared auth rate limits); /ready checks these schema objects.
 3. At least one ADMIN user provisioned locally via `npm run promote-admin -- email@example.org`.
 4. Configure a temporary staging HTTPS API domain, then set `config.js` `SRC_API_BASE` to that origin.
 5. Add the static GitHub repository to Cloudflare Pages; build command empty, output root `/`. Add domain `srcenterprises.in` after testing.
@@ -42,10 +42,17 @@ powershell -ExecutionPolicy Bypass -File .\scripts\local-setup.ps1 -Directory . 
 ```
 Integration tests MUST use the separate `src_test` database; they must never be run against customer data.
 
+## Security baseline on the current security branch
+- Atomic standard-order payment webhook event reservation and capture transaction.
+- Append-only security audit event table with safe metadata allowlist; currently payment capture is instrumented.
+- PostgreSQL-backed fixed-window throttling on authentication routes; apply migration 023 before deployment.
+- CodeQL analysis workflow and documented threat model/security test plan.
+- The above is not a production security certification; check PR #14 CI and review findings before merge.
+
 ## Remaining production blockers
 - E2E tests and measured coverage must pass in the user's machine or CI.
 - Dedicated expiry/reconciliation process for pending payments and stock holds, refund workflows, tax invoicing, order delivery proof.
-- Account email verification, multi-factor admin authentication and distributed rate limiting.
+- Mandatory Admin/Super Admin MFA and recovery, account email verification, extension of shared PostgreSQL throttling to all sensitive routes, complete audit coverage and multi-instance verification.
 - Merchant onboarding, live credential approval, published shipping/refund/privacy policies, taxation, customer support.
 - Live infrastructure, DNS setup, monitoring, uptime and backups require user-owned provider account configuration.
 

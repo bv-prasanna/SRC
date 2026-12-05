@@ -31,6 +31,8 @@ The SRC backend is currently a Node.js/Express API using pg TCP connections, scr
    For a production NODE_ENV migration, set `ALLOW_PRODUCTION_MIGRATIONS=yes` **only for the trusted migration command** then unset it.
 4. Migration `016_jwt_superadmin.sql` extends the role matrix and deletes old opaque sessions. Everyone must sign in again after the JWT cutover.
 
+5. The security hardening branch adds migrations `022`–`027`: append-only audit events, shared rate limits, email verification, administrator MFA and CSP reports. After PR #14 is reviewed/merged, back up the non-production database, inspect the migration ledger, and run `npm run migrate` from the server directory. The API fails readiness if any required security schema is missing. Do not run these migrations against production without an approved change, backup and rollback plan. After migration, schedule `SRC_MAINTENANCE_CONFIRM=RUN_SAFE_CLEANUP npm run maintenance:cleanup` from `server/` as a controlled maintenance task; it removes only expired/retained transient security records and never deletes audit events.
+
 ## Secure first Super Admin
 
 There is deliberately **no default username, default password or bootstrap HTTP API**. Create the first Super Admin on the same trusted computer that has the database URL:
@@ -60,9 +62,9 @@ The script prompts for a 16+ character password containing a number and symbol. 
 2. Choose the **Free** plan for staging only.
 3. Add secret environment variables in Render:
    - `DATABASE_URL`: hosted PostgreSQL TLS URL, server-only.
-   - `SRC_JWT_SECRET`: random string of **at least 48 bytes**, stable across redeploys (do not rotate casually).
+   - `SRC_JWT_SECRET`: random string of **at least 48 bytes**, stable across redeploys (do not rotate casually).\n   - `SRC_MFA_ENCRYPTION_KEY`: generate with `openssl rand -hex 32`; keep in a secrets manager and back it up securely. Losing it prevents administrators from decrypting their MFA seeds.\n   - `RESEND_API_KEY` and `RESEND_FROM` (recommended HTTPS email delivery on Render Free), or `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` and optional SMTP credentials as fallback. Password recovery also supports the Resend HTTPS API.\n   - `APP_PUBLIC_URL=https://srcenterprises.in`.
    - Other envs from `render.yaml`: `NODE_ENV=production`, `CORS_ORIGIN=https://srcenterprises.in,https://www.srcenterprises.in`, `PORT=8080`, `TRUST_PROXY=true`, `SRC_PAYMENTS_ENABLED=false`, `SRC_SCHEME_SUBSCRIPTIONS_ENABLED=false`.
-4. Run migrations and the bootstrap from a trusted CLI before opening customer enrolment.
+4. Run migrations and the bootstrap from a trusted CLI before opening customer enrolment. Verify email delivery and have every ADMIN/SUPER_ADMIN enroll MFA using `/api/auth/mfa/enroll` and `/api/auth/mfa/confirm`; securely store the one-time recovery codes. MFA confirmation revokes existing administrator sessions; each admin must sign in again with TOTP. Only after all administrators are enrolled set `SRC_ADMIN_MFA_REQUIRED=true` in Render. The API requires `SRC_MFA_ENCRYPTION_KEY` at startup.
 5. Wait for `https://<YOUR_ACTUAL_RENDER_SERVICE>.onrender.com/ready` to return `{"status":"ready"}`. This checks PostgreSQL connectivity.
 6. Render → web service → Settings → Custom Domains → add **`api.srcenterprises.in`**. Render will display the exact required DNS record; set that value in Cloudflare DNS and verify in Render.
 7. Confirm `https://api.srcenterprises.in/ready` and `https://srcenterprises.in`. The public frontend already points to `https://api.srcenterprises.in` in `config.js`. HTTPS and correct CORS origins are required.
@@ -95,7 +97,7 @@ npm run coverage
 
 For integration tests use an isolated PostgreSQL database named `*_test`, set `SRC_TEST_DATABASE_URL`, then `npm run test:integration`. Do not run this against live customer records.
 
-Production hardening still needed: external email API for password reset (Render Free blocks outbound SMTP ports), scalable distributed rate limiting, MFA for privileged users, monitoring, regular database backups, independent audit, real browser/UAT and recovery tests, and always-on hosting before payment acceptance.
+Production hardening still needed: extend MFA step-up to privileged mutation routes outside `/api/admin`, verify Resend/SMTP delivery, run multi-instance throttling tests, review/enforce CSP, add monitoring, rehearse database backup/restore, complete independent DAST/penetration testing and browser/UAT before payment acceptance.
 
 ## Provider references
 

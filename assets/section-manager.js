@@ -5,7 +5,7 @@ function friendlyError(err){if(err?.name==="AbortError")return "The request time
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let token="",sections=[],section="",rows=[],editing=null;
 function notice(msg,bad=false){$("feedback").textContent=msg;$("feedback").className=bad?"error":"ok"}
-async function api(path,options={}){
+async function api(path,options={}){return window.SRCAdminSecurity.request(base,token,path,options)}
  const r=await fetch(base+path,{...options,headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{}),...(options.headers||{})}});
  const data=r.status===204?{}:await r.json().catch(()=>({}));
  if(!r.ok){if(r.status===401&&token){token="";$("workspace").classList.add("hidden");$("loginPanel").classList.remove("hidden")}throw Error(r.status===429?"Too many requests. Please try later.":r.status>=500?"SRC service is temporarily unavailable. Please try again.":data.error||"Request could not be completed.")}
@@ -30,7 +30,7 @@ function switchSection(slug){
 $("loginForm").onsubmit=async e=>{
  e.preventDefault();const f=e.currentTarget;let auth="";
  try{
-  const d=Object.fromEntries(new FormData(f));const response=await api("/api/auth/login",{method:"POST",body:JSON.stringify(d)});
+  const d=Object.fromEntries(new FormData(f));const response=await window.SRCAdminSecurity.login(api,d);
   auth=response.token;token=auth;
   const access=await api("/api/staff/scopes");sections=access.sections.filter(x=>access.isAdmin||access.scopes.includes("section:"+x.slug));
   if(!sections.length){token="";throw Error("No store section assigned. Ask SRC Super Admin to grant section access.")}

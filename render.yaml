@@ -31,3 +31,21 @@ services:
         sync: false
       - key: SRC_PAN_ENCRYPTION_KEY
         sync: false
+      - key: SRC_MFA_ENCRYPTION_KEY
+        sync: false
+      - key: SRC_ADMIN_MFA_REQUIRED
+        value: "false"
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        sync: false

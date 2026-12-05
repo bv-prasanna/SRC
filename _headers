@@ -1,6 +1,14 @@
 /*
+  Content-Security-Policy-Report-Only: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self' https://api.razorpay.com; upgrade-insecure-requests; report-uri https://api.srcenterprises.in/api/security/csp-report
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(self)
   Cross-Origin-Resource-Policy: same-origin
+/verify-email.html
+  Cache-Control: no-store
+  Referrer-Policy: no-referrer
+
+/reset.html
+  Cache-Control: no-store
+  Referrer-Policy: no-referrer

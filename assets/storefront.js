@@ -2,7 +2,7 @@
 const API=(window.SRC_API_BASE||((location.hostname==="localhost"||location.hostname==="127.0.0.1")&&location.port==="8000"?"http://localhost:8080":"")).replace(/\/$/,"");
 const photos={scheme:"https://images.unsplash.com/photo-1513151233558-d860c5398176?w=1200&q=85&fit=crop",crackers:"https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=1200&q=85&fit=crop",housekeeping:"https://images.unsplash.com/photo-1585421514738-01798e348b17?w=1200&q=85&fit=crop",stationery:"https://images.unsplash.com/photo-1513542789411-b6a5d4f31634?w=1200&q=85&fit=crop"};
 const defaults=[{slug:"scheme",name:"Scheme",description:"Deepavali membership registration with a unique SRC reference for in-store verification. No online contributions.",commerceMode:"CATALOGUE_ONLY"},{slug:"stationery",name:"Stationery",description:"School, office and workplace supplies.",commerceMode:"STANDARD"},{slug:"housekeeping",name:"Housekeeping Materials",description:"Hygiene, cleaning and building-maintenance essentials.",commerceMode:"STANDARD"},{slug:"crackers",name:"Crackers",description:"Fireworks catalogue and demonstrations for licensed in-person retail only.",commerceMode:"CATALOGUE_ONLY"}];
-const state={sections:defaults,products:[],media:[],promotions:[],billingOffers:[],schemePlans:[],active:"home",department:"housekeeping",slide:0,slides:[],sectionSlides:[],sectionSlide:0,token:"",user:null,authMode:"login",payment:{enabled:false},cart:[]};
+const state={sections:defaults,products:[],media:[],promotions:[],billingOffers:[],schemePlans:[],active:"home",department:"housekeeping",slide:0,slides:[],sectionSlides:[],sectionSlide:0,token:"",user:null,mfaChallengeToken:"",authMode:"login",payment:{enabled:false},cart:[]};
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const safeURL=x=>{try{const u=new URL(x);return u.protocol==="https:"?u.href:""}catch{return ""}};
@@ -12,7 +12,7 @@ function saveCart(){sessionStorage.setItem("src_cart",JSON.stringify(state.cart)
 async function request(path,options={}){
  const headers={Accept:"application/json",...(options.body?{"Content-Type":"application/json"}:{}),...(state.token?{Authorization:"Bearer "+state.token}:{}),...(options.headers||{})};
  const resp=await fetch(API+path,{...options,headers});if(resp.status===204)return {};
- const data=await resp.json().catch(()=>({}));if(!resp.ok)throw Error(data.error||"Request failed: "+resp.status);return data;
+ const data=await resp.json().catch(()=>({}));if(!resp.ok){const error=new Error(data.error||"Request failed: "+resp.status);error.code=data.code;throw error}return data;
 }
 function badge(name){return name==="scheme"?"Free membership registration":name==="crackers"?"Catalogue only":"Products & enquiries"}
 function closeCategories(){
@@ -459,7 +459,7 @@ async function renderOrders(){
 async function invoice(id){try{const i=await request("/api/checkout/orders/"+id+"/invoice");window.SRCReceipt.download(i)}catch(e){alert(e.message)}}
 function renderAuth(){
  $("authHeading").textContent=state.user?"Signed in: "+state.user.email:(state.authMode==="login"?"Sign in to your account":"Create a customer account");
- $("authForm").classList.toggle("hide",!!state.user);$("logoutButton").classList.toggle("hide",!state.user);$("userLinks").classList.toggle("hide",!state.user);
+ $("authForm").classList.toggle("hide",!!state.user||!!state.mfaChallengeToken);$("mfaLoginForm").classList.toggle("hide",!!state.user||!state.mfaChallengeToken);$("authModeToggle").classList.toggle("hide",!!state.mfaChallengeToken);$("logoutButton").classList.toggle("hide",!state.user);$("userLinks").classList.toggle("hide",!state.user);
  if(state.user){const links=$("userLinks").querySelectorAll("a");links[0].classList.toggle("hide",!["ADMIN","SUPER_ADMIN"].includes(state.user.role));links[1].classList.toggle("hide",!["AGENT","ADMIN","SUPER_ADMIN"].includes(state.user.role));links.forEach(a=>{if(a.dataset.allowed)a.classList.toggle("hide",!(a.dataset.allowed.split(",").includes(state.user.role)||(state.user.role==="SUPER_ADMIN"&&a.dataset.allowed.split(",").includes("ADMIN"))))})}
  $("authModeToggle").textContent=state.authMode==="login"?"Create a customer account":"Have an account? Sign in";
  $("authSubmit").textContent=state.authMode==="login"?"Sign in":"Create account";
@@ -467,10 +467,23 @@ function renderAuth(){
 }
 async function authSubmit(e){
  e.preventDefault();const email=$("authEmail").value.trim(),password=$("authPassword").value;const message=$("authFeedback");message.textContent="Processing…";
- try{const response=await request("/api/auth/"+(state.authMode==="login"?"login":"register"),{method:"POST",body:JSON.stringify({email,password})});
- if(state.authMode==="login"){state.token=response.token;state.user=response.user;message.textContent="Signed in.";renderAuth()}else{message.textContent="Account created. Sign in now.";state.authMode="login";renderAuth()}
- }catch(e){message.textContent=e.message}
+  $("resendVerification").classList.add("hide");
+  try{const response=await request("/api/auth/"+(state.authMode==="login"?"login":"register"),{method:"POST",body:JSON.stringify({email,password})});
+   if(state.authMode==="login"&&response.mfaRequired){state.mfaChallengeToken=response.challengeToken;message.textContent="Administrator verification required. Enter your authenticator code or a saved recovery code.";renderAuth()}
+   else if(state.authMode==="login"){state.token=response.token;state.user=response.user;message.textContent="Signed in.";renderAuth()}
+   else{message.textContent="Account created. Check your email and use the verification link before signing in. The link expires in 24 hours.";state.authMode="login";renderAuth()}
+  }catch(e){message.textContent=e.message;if(e.code==="EMAIL_VERIFICATION_REQUIRED")$("resendVerification").classList.remove("hide")}
 }
+ async function mfaLoginSubmit(e){
+  e.preventDefault();const code=$("mfaLoginCode").value.trim();
+  try{const response=await request("/api/auth/mfa/verify",{method:"POST",body:JSON.stringify({challengeToken:state.mfaChallengeToken,code})});state.token=response.token;state.user=response.user;state.mfaChallengeToken="";$("mfaLoginCode").value="";$("authFeedback").textContent="Signed in.";renderAuth()}
+  catch(err){$("authFeedback").textContent=err.message}
+ }
+ async function resendVerification(){
+  const email=$("authEmail").value.trim();if(!email){$("authFeedback").textContent="Enter your email address first.";return}
+  try{const result=await request("/api/auth/email/resend",{method:"POST",body:JSON.stringify({email})});$("authFeedback").textContent=result.message;$("resendVerification").classList.add("hide")}
+  catch(err){$("authFeedback").textContent=err.message}
+ }
 async function recoverSubmit(e){e.preventDefault();const email=new FormData(e.target).get("email");try{const d=await request("/api/auth/password/forgot",{method:"POST",body:JSON.stringify({email})});$("recoverFeedback").textContent=d.message}catch(err){$("recoverFeedback").textContent=err.message}}
 async function load(){
  const calls=await Promise.allSettled([
@@ -506,7 +519,7 @@ async function load(){
 }
 $("deptSearch").addEventListener("input",renderProducts);$("deptCategory").addEventListener("change",renderProducts);
 $("globalSearch").addEventListener("submit",e=>{e.preventDefault();const term=$("siteSearch").value.trim();const found=state.products.find(p=>(p.name+" "+p.category).toLowerCase().includes(term.toLowerCase()));if(found){openDepartment(found.sectionSlug);$("deptSearch").value=term;renderProducts()}else alert("No matching published product found. Choose a department to browse.")});
-$("authForm").addEventListener("submit",authSubmit);$("authModeToggle").addEventListener("click",()=>{state.authMode=state.authMode==="login"?"register":"login";renderAuth()});
+$("authForm").addEventListener("submit",authSubmit);$("mfaLoginForm").addEventListener("submit",mfaLoginSubmit);$("resendVerification").addEventListener("click",resendVerification);$("authModeToggle").addEventListener("click",()=>{state.authMode=state.authMode==="login"?"register":"login";renderAuth()});
 $("logoutButton").addEventListener("click",async()=>{await request("/api/auth/logout",{method:"POST"}).catch(()=>{});state.token="";state.user=null;renderAuth()});
 $("recoverForm").addEventListener("submit",recoverSubmit);
 $("festivalEnrolForm").addEventListener("submit",registerFestival);
