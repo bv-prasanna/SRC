@@ -3,95 +3,102 @@
 **Owner:** SRC engineering  
 **Baseline:** PR #14 source assessment  
 **Last updated:** 2026-12-05  
-**Target:** 98% of applicable, testable product/security requirements with no waived critical/high security controls.
+**Target:** 98% of applicable, testable requirements, with no waived critical/high security controls.
 
 ## Current verified status
 
-This is a source/CI status, not a production certification. Percentages are not asserted until the requirements inventory and test evidence are complete.
+This is source-code implementation status, not production certification. CI and operational evidence must be completed before release.
 
 | Workstream | Current state | Evidence / next gate |
 |---|---|---|
-| Password hashing and session revocation | Implemented | scrypt, JWT validation, DB session digest; add rotation policy |
-| Role authorization and staff scopes | Implemented baseline | Add complete route × role × ownership matrix |
-| PAN encryption | Implemented baseline | AES-256-GCM; add key rotation and restore rehearsal |
-| Scheme TEST/live separation | Implemented | readiness endpoint reported testEnabled true/liveEnabled false by operator; preserve live-off gate |
-| Standard payment webhook transaction | Implemented on security branch | event ID reservation + capture + stock/invoice changes share transaction; add PostgreSQL concurrency tests |
-| Audit event foundation | Implemented on security branch | migration 022, immutable trigger, allowlisted writer, payment-captured event; broaden event coverage |
-| CodeQL | Workflow added in PR #14 | Initial PR run succeeded; triage findings and enable repository alerts |
-| Admin MFA | TOTP implemented on branch | AES-256-GCM encrypted TOTP secret, one-time hashed recovery codes, login challenge, replay protection; staged enforcement via `SRC_ADMIN_MFA_REQUIRED=true`; step-up/reset workflow and UAT validation remain |
-| Email verification | Implemented for new customer registrations on branch | migration 024, hashed single-use 24-hour token, verify/resend APIs and static verification page; SMTP configuration and end-to-end mail/UAT tests remain |
-| Shared/distributed rate limiting | Implemented for auth, scheme-payment, admin and staff route groups on security branch | migration 023 + atomic PostgreSQL fixed-window counters; CI unit tests; multi-instance integration verification remains |
-| CSP/HSTS | CSP report-only baseline added | migrations 026, API report collector and Cloudflare report-only header; review reports, tune and enforce CSP; HSTS only after HTTPS validation |
-| Supply-chain scans | Partial | CodeQL only; add dependency review, secret scanning and image scan |
-| Recovery/operations | Unverified | Neon PITR, restore drill, alerting and incident runbooks |
-| Independent security testing | Not performed | DAST and scoped penetration test before live launch |
+| Password hashing and session revocation | Implemented | scrypt, signed JWT and DB session digest; key rotation policy remains |
+| Role authorization and staff scopes | Baseline implemented | Complete route × role × ownership/scope matrix remains |
+| PAN encryption | Baseline implemented | AES-256-GCM; key rotation and restore rehearsal remain |
+| Scheme TEST/live separation | Implemented | Keep live payment flags disabled |
+| Standard payment webhook transaction | Implemented on branch | Event reservation and capture share transaction; PostgreSQL concurrency tests remain |
+| Audit event foundation | Implemented on branch | Append-only table, trigger, allowlisted writer; broaden event coverage |
+| CodeQL | Workflow added | Initial run succeeded; latest head checks pending and findings need triage |
+| Administrator MFA | TOTP flow implemented on branch | Encrypted seeds, one-time recovery codes, login challenge and replay protection; staged enforcement, step-up and UAT remain |
+| New-account email verification | Implemented on branch | Hashed one-time 24-hour tokens, resend API and verification page; SMTP end-to-end test remains |
+| Shared rate limiting | Implemented on branch | PostgreSQL buckets for auth, MFA, scheme payment, admin and staff; multi-instance tests and cleanup remain |
+| CSP/HSTS | CSP report-only implemented | Privacy-minimized collector and report storage; tune/enforce CSP; HSTS deferred pending HTTPS verification |
+| Supply-chain scans | Partial | CodeQL only; dependency, secret and image scans remain |
+| Recovery/operations | Unverified | Backup/PITR review, restore drill, alerts and incident runbooks remain |
+| Independent security testing | Not performed | DAST and scoped penetration test required before live launch |
 
 ## Implementation sequence
 
-### Gate A — security foundations (current PR)
-- [x] Source assessment and prioritized findings.
+### Gate A — security foundations
+- [x] Source assessment, threat model and prioritized findings.
 - [x] CodeQL workflow for JavaScript/TypeScript and Java.
-- [x] Atomic standard payment webhook event reservation and capture.
-- [x] Append-only audit event table and safe metadata writer.
-- [x] Payment-captured event audit record.
-- [x] CI build, tests, static checks and CodeQL completed successfully on the previous PR head; rerun after the latest route-throttling commit.
-- [ ] Disposable-Postgres integration test for duplicate/concurrent webhook delivery.
-- [ ] Migration 022 reviewed and applied in non-production UAT.
+- [x] Atomic standard-payment webhook event reservation and capture.
+- [x] Append-only audit-event table and safe metadata writer.
+- [x] Shared PostgreSQL rate-limit foundation.
+- [ ] PostgreSQL integration tests for duplicate/concurrent webhook delivery.
+- [ ] Migration review and application in non-production UAT.
 
 ### Gate B — identity and privileged access
-- [ ] Mandatory MFA for ADMIN and SUPER_ADMIN.
-- [ ] Hashed, single-use recovery codes and MFA reset audit.
+- [x] TOTP MFA enrollment and login challenge for ADMIN and SUPER_ADMIN.
+- [x] AES-256-GCM encrypted TOTP seeds and hashed, single-use recovery codes.
+- [x] MFA replay protection, recovery-code rotation and audit events.
+- [x] New customer email verification with one-time, expiring token and resend API.
+- [ ] Configure mail delivery and test verification email end to end.
+- [ ] Enroll every existing administrator and store recovery codes securely.
+- [ ] Set `SRC_ADMIN_MFA_REQUIRED=true` only after all administrators have enrolled.
 - [ ] Step-up authentication for role changes, PAN access/export and payment administration.
-- [ ] Email verification for new accounts; no silent privilege escalation.
+- [ ] Audited MFA device reset/recovery support and PostgreSQL concurrency tests.
 - [ ] Session inventory, revoke-all, inactivity/absolute lifetime policy and JWT key rotation.
-- [ ] Negative tests for bypass, replay, expired challenge, recovery and session revocation.
 
 ### Gate C — abuse prevention and audit coverage
-- [x] Shared PostgreSQL rate limiter with atomic fixed-window upsert for authentication routes (migration 023).
-- [x] Shared throttling covers password recovery, scheme-payment initiation, admin/staff API groups and MFA endpoints.\n- [ ] Multi-instance verification, account/IP combination controls, cleanup and route-specific tuning.
-- [ ] Separate limits for login, registration, reset, verification, OTP, payment and admin operations.
-- [ ] Account/IP combination controls, lockout safeguards and privacy-conscious retention.
-- [ ] Audit login success/failure, role/scope changes, KYC/PAN access, exports, scheme changes, refunds and admin actions.
-- [ ] Redaction tests prove secrets, PAN, OTP, passwords and bearer tokens never enter logs/audit metadata.
+- [x] Shared PostgreSQL fixed-window rate limiting for auth and password recovery.
+- [x] Shared throttling for MFA, scheme-payment, admin and staff route groups.
+- [ ] Multi-instance tests, account/IP combination controls, cleanup and route-specific tuning.
+- [ ] Audit role/scope changes, KYC/PAN access, exports, scheme changes, refunds and privileged actions.
+- [ ] Verify secrets, PAN, OTPs, passwords and bearer tokens never enter logs or audit metadata.
 
 ### Gate D — payment and data integrity
-- [x] Standard payment webhook event reservation and capture are one transaction on this branch.
+- [x] Standard payment webhook event reservation and capture share one transaction on this branch.
 - [ ] Concurrent duplicate webhook and provider retry integration tests.
-- [ ] Verify payment/order association, amount, currency, captured status and provider event identity.
-- [ ] Scheme webhook lifecycle/replay/out-of-order tests; retain provider event uniqueness.
+- [ ] Scheme webhook replay/out-of-order tests.
 - [ ] Reconciliation queue for ambiguous provider outcomes, refunds and chargebacks.
 - [ ] PAN key versioning, controlled re-encryption, dual-key rollback and restore drill.
-- [ ] Confirm payment state machine prevents illegal transitions.
+- [ ] Verify payment state machine prevents illegal transitions.
 
 ### Gate E — browser, infrastructure and supply chain
-- [ ] Frontend inventory of inline scripts, third-party origins, token storage and PII caching.
-- [ ] CSP report-only first; fix violations, then enforce tested policy.
-- [ ] HSTS only after all production subdomains are HTTPS-only.
-- [ ] Exact CORS allowlist and verified proxy trust chain.
-- [ ] Dependency review, secret scanning, container scanning and lockfile strategy.
-- [ ] Pin GitHub Actions to immutable SHAs after workflow compatibility review.
+- [x] CSP report-only baseline, rate-limited report collector and privacy-minimized storage.
+- [ ] Review browser reports, tune allowed sources, then enforce CSP.
+- [ ] HSTS only after every production subdomain is verified HTTPS-only.
+- [ ] Verify exact CORS allowlist and trusted proxy chain.
+- [ ] Dependency review, secret scanning, container scanning and immutable GitHub Action pins.
 - [ ] Neon least-privilege roles, TLS, PITR/retention and tested restore.
 - [ ] Structured logs, request IDs, redaction, metrics and alerts.
 
 ### Gate F — release assurance
-- [ ] Full Node unit/integration suite and coverage report.
-- [ ] Java backend retired or separately hardened; it must not deploy with legacy defaults.
-- [ ] Route/role/tenant authorization matrix all pass.
-- [ ] DAST and independent penetration test findings triaged.
+- [ ] Full Node unit/integration suite and measured coverage report.
+- [ ] Java backend retired or separately hardened; never deploy with legacy defaults.
+- [ ] Route/role/object-scope authorization matrix passes.
+- [ ] DAST and independent penetration-test findings triaged.
 - [ ] UAT sign-off, deployment/rollback runbooks and incident response drill.
-- [ ] Provider/legal written approval before any live scheme or fireworks-related collection.
-- [ ] Live payment feature flags remain false until all approvals and release gates pass.
+- [ ] Provider/legal approval before any live scheme or fireworks-related collection.
+- [ ] Live payment flags remain false until all approvals and release gates pass.
 
-## Migration prerequisites
+## Migration and environment prerequisites
 
-The current security branch adds additive migrations `022_security_audit_events.sql` through `026_csp_reports.sql` (audit events, shared rate limits, email verification, admin MFA and CSP reports). Before deploying the branch to the existing Render API, apply migrations 022 and 023 to the intended non-production database using the established migration runner and a verified backup. The authentication middleware now fails closed with HTTP 503 if the shared rate-limit table is absent or unavailable; do not deploy the code before migration 023 is applied. Configure `SRC_MFA_ENCRYPTION_KEY` (32 random bytes as 64 hex characters), SMTP settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, optional credentials) and `APP_PUBLIC_URL` before deploying. The API refuses to start without the MFA encryption key. Enroll every ADMIN/SUPER_ADMIN, securely store their one-time recovery codes, then set `SRC_ADMIN_MFA_REQUIRED=true`. Validate the migration ledger and `/ready` after migrations. Do not apply these migrations to production without a reviewed change/backup/rollback plan.
+This branch adds migrations `022`–`026`: audit events, shared rate limits, email verification, administrator MFA and CSP reports. Back up the non-production database, inspect the migration ledger and run `npm run migrate` from `server/`. The API readiness check requires the new tables.
+
+Configure:
+- `SRC_MFA_ENCRYPTION_KEY`: 32 random bytes encoded as 64 hex characters; back it up securely.
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, optional `SMTP_USER`/`SMTP_PASS`, and `APP_PUBLIC_URL`.
+- `SRC_ADMIN_MFA_REQUIRED=false` during administrator enrollment; set true only after every ADMIN/SUPER_ADMIN has enrolled and stored recovery codes.
+
+Do not apply migrations to production without an approved change, verified backup and rollback plan.
 
 ## Release safety invariants
 
 1. Keep `SRC_PAYMENTS_ENABLED=false`.
 2. Keep `SRC_SCHEME_SUBSCRIPTIONS_ENABLED=false`.
-3. Use `SRC_SCHEME_PAYMENT_TEST_MODE_ENABLED=true` only for controlled test-mode UAT; otherwise set false.
-4. Keep readiness `liveEnabled=false`; do not configure live credentials during remediation.
+3. Use scheme TEST mode only for controlled test UAT; otherwise keep it false.
+4. Keep `liveEnabled=false`; do not configure live credentials during remediation.
 5. Never run test/seed/migration commands against customer production data without an approved change, backup and rollback plan.
 6. Never expose credentials, JWTs, PAN, OTPs or webhook secrets in logs, source, screenshots or chat.
 7. Do not deploy the legacy Spring Boot service until separately secured.
