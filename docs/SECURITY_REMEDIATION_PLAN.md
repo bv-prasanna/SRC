@@ -1,0 +1,96 @@
+# SRC Security Remediation Plan and Completion Tracker
+
+**Owner:** SRC engineering  
+**Baseline:** PR #14 source assessment  
+**Last updated:** 2026-12-05  
+**Target:** 98% of applicable, testable product/security requirements with no waived critical/high security controls.
+
+## Current verified status
+
+This is a source/CI status, not a production certification. Percentages are not asserted until the requirements inventory and test evidence are complete.
+
+| Workstream | Current state | Evidence / next gate |
+|---|---|---|
+| Password hashing and session revocation | Implemented | scrypt, JWT validation, DB session digest; add rotation policy |
+| Role authorization and staff scopes | Implemented baseline | Add complete route × role × ownership matrix |
+| PAN encryption | Implemented baseline | AES-256-GCM; add key rotation and restore rehearsal |
+| Scheme TEST/live separation | Implemented | readiness endpoint reported testEnabled true/liveEnabled false by operator; preserve live-off gate |
+| Standard payment webhook transaction | Implemented on security branch | event ID reservation + capture + stock/invoice changes share transaction; add PostgreSQL concurrency tests |
+| Audit event foundation | Implemented on security branch | migration 022, immutable trigger, allowlisted writer, payment-captured event; broaden event coverage |
+| CodeQL | Workflow added in PR #14 | Initial PR run succeeded; triage findings and enable repository alerts |
+| Admin MFA | Not implemented | Mandatory TOTP/WebAuthn, recovery and step-up |
+| Email verification | Not implemented | Single-use expiring token, generic responses and resend throttling |
+| Shared/distributed rate limiting | Not implemented | PostgreSQL-backed atomic counters, multi-instance tests |
+| CSP/HSTS | Not implemented | Inventory scripts/origins, report-only, enforce CSP; HSTS only after HTTPS validation |
+| Supply-chain scans | Partial | CodeQL only; add dependency review, secret scanning and image scan |
+| Recovery/operations | Unverified | Neon PITR, restore drill, alerting and incident runbooks |
+| Independent security testing | Not performed | DAST and scoped penetration test before live launch |
+
+## Implementation sequence
+
+### Gate A — security foundations (current PR)
+- [x] Source assessment and prioritized findings.
+- [x] CodeQL workflow for JavaScript/TypeScript and Java.
+- [x] Atomic standard payment webhook event reservation and capture.
+- [x] Append-only audit event table and safe metadata writer.
+- [x] Payment-captured event audit record.
+- [ ] CI build, tests, and CodeQL complete on latest commit.
+- [ ] Disposable-Postgres integration test for duplicate/concurrent webhook delivery.
+- [ ] Migration 022 reviewed and applied in non-production UAT.
+
+### Gate B — identity and privileged access
+- [ ] Mandatory MFA for ADMIN and SUPER_ADMIN.
+- [ ] Hashed, single-use recovery codes and MFA reset audit.
+- [ ] Step-up authentication for role changes, PAN access/export and payment administration.
+- [ ] Email verification for new accounts; no silent privilege escalation.
+- [ ] Session inventory, revoke-all, inactivity/absolute lifetime policy and JWT key rotation.
+- [ ] Negative tests for bypass, replay, expired challenge, recovery and session revocation.
+
+### Gate C — abuse prevention and audit coverage
+- [ ] Shared PostgreSQL rate limiter with atomic upsert/window logic.
+- [ ] Separate limits for login, registration, reset, verification, OTP, payment and admin operations.
+- [ ] Account/IP combination controls, lockout safeguards and privacy-conscious retention.
+- [ ] Audit login success/failure, role/scope changes, KYC/PAN access, exports, scheme changes, refunds and admin actions.
+- [ ] Redaction tests prove secrets, PAN, OTP, passwords and bearer tokens never enter logs/audit metadata.
+
+### Gate D — payment and data integrity
+- [x] Standard payment webhook event reservation and capture are one transaction on this branch.
+- [ ] Concurrent duplicate webhook and provider retry integration tests.
+- [ ] Verify payment/order association, amount, currency, captured status and provider event identity.
+- [ ] Scheme webhook lifecycle/replay/out-of-order tests; retain provider event uniqueness.
+- [ ] Reconciliation queue for ambiguous provider outcomes, refunds and chargebacks.
+- [ ] PAN key versioning, controlled re-encryption, dual-key rollback and restore drill.
+- [ ] Confirm payment state machine prevents illegal transitions.
+
+### Gate E — browser, infrastructure and supply chain
+- [ ] Frontend inventory of inline scripts, third-party origins, token storage and PII caching.
+- [ ] CSP report-only first; fix violations, then enforce tested policy.
+- [ ] HSTS only after all production subdomains are HTTPS-only.
+- [ ] Exact CORS allowlist and verified proxy trust chain.
+- [ ] Dependency review, secret scanning, container scanning and lockfile strategy.
+- [ ] Pin GitHub Actions to immutable SHAs after workflow compatibility review.
+- [ ] Neon least-privilege roles, TLS, PITR/retention and tested restore.
+- [ ] Structured logs, request IDs, redaction, metrics and alerts.
+
+### Gate F — release assurance
+- [ ] Full Node unit/integration suite and coverage report.
+- [ ] Java backend retired or separately hardened; it must not deploy with legacy defaults.
+- [ ] Route/role/tenant authorization matrix all pass.
+- [ ] DAST and independent penetration test findings triaged.
+- [ ] UAT sign-off, deployment/rollback runbooks and incident response drill.
+- [ ] Provider/legal written approval before any live scheme or fireworks-related collection.
+- [ ] Live payment feature flags remain false until all approvals and release gates pass.
+
+## Release safety invariants
+
+1. Keep `SRC_PAYMENTS_ENABLED=false`.
+2. Keep `SRC_SCHEME_SUBSCRIPTIONS_ENABLED=false`.
+3. Use `SRC_SCHEME_PAYMENT_TEST_MODE_ENABLED=true` only for controlled test-mode UAT; otherwise set false.
+4. Keep readiness `liveEnabled=false`; do not configure live credentials during remediation.
+5. Never run test/seed/migration commands against customer production data without an approved change, backup and rollback plan.
+6. Never expose credentials, JWTs, PAN, OTPs or webhook secrets in logs, source, screenshots or chat.
+7. Do not deploy the legacy Spring Boot service until separately secured.
+
+## Definition of Done
+
+A control is complete only when code, migration, documentation, positive tests, negative tests, CI evidence and operational instructions exist. A passing static scan alone is not proof of security. Any critical/high issue blocks production release; the 98% target cannot override that rule.
