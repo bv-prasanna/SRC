@@ -54,10 +54,11 @@ export function totpStep(secret:string,code:string,now=Date.now()):number|null{
  return null;
 }
 export function requireRecentMfa(db:Pool):RequestHandler{
- const admin=requireRole(db,["ADMIN"]);
+ const authenticated=requireAuthenticated(db);
  return (req,res,next)=>{
   if(process.env.SRC_ADMIN_MFA_REQUIRED!=="true"){next();return}
-  admin(req,res,()=>{
+  authenticated(req,res,()=>{
+   if(!["ADMIN","SUPER_ADMIN"].includes(res.locals.user?.role)){next();return}
    db.query("SELECT 1 FROM user_sessions WHERE token_hash=$1 AND user_id=$2 AND expires_at>now() AND step_up_at>now()-interval '10 minutes'",
     [digestToken(res.locals.jwtJti),res.locals.user.id])
     .then(q=>{if(q.rowCount)next();else res.status(403).json({error:"Recent authenticator verification required",code:"MFA_STEP_UP_REQUIRED"})})
