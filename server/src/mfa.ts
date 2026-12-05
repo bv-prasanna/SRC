@@ -112,5 +112,20 @@ export function mfaRouter(db:Pool){
   }catch{await client.query("ROLLBACK").catch(()=>{});res.status(503).json({error:"MFA verification unavailable"})}
   finally{client.release()}
  });
+ r.post("/api/auth/mfa/recovery-codes/regenerate",admin,async(_req,res)=>{
+  const client=await db.connect().catch(()=>null);if(!client){res.status(503).json({error:"MFA storage unavailable"});return}
+  try{
+   await client.query("BEGIN");
+   const q=await client.query("SELECT id,mfa_enabled FROM app_users WHERE id=$1 AND active=true FOR UPDATE",[res.locals.user.id]);
+   if(!q.rowCount||!q.rows[0].mfa_enabled){await client.query("ROLLBACK");res.status(403).json({error:"MFA must be enabled"});return}
+   const codes=Array.from({length:10},()=>randomBytes(8).toString("hex").toUpperCase());
+   await client.query("DELETE FROM user_mfa_recovery_codes WHERE user_id=$1",[res.locals.user.id]);
+   for(const code of codes)await client.query("INSERT INTO user_mfa_recovery_codes(user_id,code_hash) VALUES($1,$2)",[res.locals.user.id,digestToken(code)]);
+   await writeAuditEvent(client,{actorUserId:res.locals.user.id,action:"security.mfa_recovery_codes_regenerated",targetType:"user",targetId:res.locals.user.id});
+   await client.query("COMMIT");res.setHeader("Cache-Control","no-store");
+   res.json({recoveryCodes:codes,message:"Previous recovery codes are invalid. Save these new codes securely; they are shown once."});
+  }catch{await client.query("ROLLBACK").catch(()=>{});res.status(503).json({error:"Recovery codes could not be regenerated"})}
+  finally{client.release()}
+ });
  return r;
 }
