@@ -16,7 +16,7 @@ async function sendVerification(email:string,token:string){
   host:process.env.SMTP_HOST,port,secure:port===465,
   auth:process.env.SMTP_USER&&process.env.SMTP_PASS?{user:process.env.SMTP_USER,pass:process.env.SMTP_PASS}:undefined
  });
- const base=(process.env.APP_PUBLIC_URL||"").replace(/\\/$/,"");
+ const rawBase=process.env.APP_PUBLIC_URL||"";const base=rawBase.endsWith("/")?rawBase.slice(0,-1):rawBase;
  const link=base+"/verify-email.html?token="+encodeURIComponent(token);
  await transporter.sendMail({from:process.env.SMTP_FROM,to:email,subject:"Verify your SRC account",text:"Verify your SRC email address using this one-time link (valid for 24 hours): "+link+"\\nIf you did not create this account, ignore this message."});
 }
