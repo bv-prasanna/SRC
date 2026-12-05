@@ -16,10 +16,13 @@ try{
  const current=await c.query("SELECT id FROM app_users WHERE email=$1 AND role='SUPER_ADMIN' AND active=true FOR UPDATE",[email]);
  if(!current.rowCount)throw Error("No active Super Admin matches this email");
  const hash=await hashPassword(password);
- await c.query("UPDATE app_users SET password_hash=$1 WHERE id=$2",[hash,current.rows[0].id]);
+ await c.query("UPDATE app_users SET password_hash=$1,mfa_enabled=false,mfa_secret_ciphertext=NULL,mfa_pending_secret_ciphertext=NULL,mfa_last_used_step=0 WHERE id=$2",[hash,current.rows[0].id]);
  await c.query("DELETE FROM user_sessions WHERE user_id=$1",[current.rows[0].id]);
  await c.query("DELETE FROM password_reset_tokens WHERE user_id=$1",[current.rows[0].id]);
+ await c.query("DELETE FROM user_mfa_recovery_codes WHERE user_id=$1",[current.rows[0].id]);
+ await c.query("DELETE FROM mfa_login_challenges WHERE user_id=$1",[current.rows[0].id]);
+ await c.query("INSERT INTO security_audit_events(actor_user_id,action,target_type,target_id,metadata) VALUES($1,'security.mfa_reset','user',$1,'{}'::jsonb)",[current.rows[0].id]);
  await c.query("COMMIT");
- console.log("Super Admin password rotated. Existing sessions revoked; sign in with the new credentials.");
+ console.log("Super Admin password rotated and MFA reset through trusted CLI. Existing sessions revoked. Temporarily set SRC_ADMIN_MFA_REQUIRED=false, sign in from a trusted environment, enroll a new authenticator and store recovery codes, then set the flag back to true.");
 }catch(e){if(c)await c.query("ROLLBACK").catch(()=>{});console.error(e instanceof Error?e.message:"Recovery failed");process.exitCode=1}
 finally{c?.release();await pool.end()}
