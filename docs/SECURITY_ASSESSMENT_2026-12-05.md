@@ -10,7 +10,7 @@
 
 SRC has useful security foundations: server-side role checks backed by active database sessions, scrypt password hashing, signed 12-hour JWTs with revocable session digests, strict Zod validation in key flows, parameterized SQL, Helmet, selected rate limits, AES-256-GCM PAN encryption, raw-body Razorpay webhook verification, scheme-event deduplication, and a fail-closed TEST-only scheme payment gate.
 
-**SRC is not yet cleared for production customer data or live payments.** This branch adds atomic standard-payment webhook event reservation + order capture and an append-only audit-event store with allowlisted metadata. Admin MFA, account email verification, distributed rate limiting, broad audit coverage, explicit browser CSP/HSTS policy, dependency/secret scanning, operational reconciliation, and backup/restore evidence remain incomplete or unverified.
+**SRC is not yet cleared for production customer data or live payments.** This branch adds atomic standard-payment webhook event reservation + order capture and an append-only audit-event store with allowlisted metadata. Admin MFA, account email verification, distributed rate limiting outside the auth routes, broad audit coverage, explicit browser CSP/HSTS policy, dependency/secret scanning, operational reconciliation, and backup/restore evidence remain incomplete or unverified.
 
 ## Existing controls observed
 
@@ -23,7 +23,7 @@ SRC has useful security foundations: server-side role checks backed by active da
 | Validation | Zod on identity, catalogue, checkout and scheme payment flows | Partial; inventory all routes |
 | SQL safety | Reviewed query paths use parameterized SQL | Positive; full scan needed |
 | HTTP headers | Helmet plus Cloudflare \`_headers\` with nosniff, referrer policy, frame denial and permissions policy | Partial; CSP/HSTS absent from static headers |
-| Rate limits | In-memory Express limiters on auth, scheme payments and follow-ups | Partial; not distributed |
+| Rate limits | This branch replaces auth route limiter with PostgreSQL fixed-window shared counters (migration 023); other limiters remain process-local or require review | Partial; expand and test multi-instance behavior |
 | PAN | AES-256-GCM, random IV, membership-code AAD, last-four masking helper | Implemented; key lifecycle/access review needed |
 | Scheme payments | Explicit TEST flag, requires \`rzp_test_\`, readiness hardcodes live false | Strong fail-closed control |
 | Scheme webhook | Raw-body HMAC, event ID, unique event record and transaction | Implemented; replay/state tests need expansion |
@@ -38,7 +38,7 @@ SRC has useful security foundations: server-side role checks backed by active da
 
 1. **Admin MFA missing:** implement mandatory TOTP or WebAuthn/passkeys for ADMIN and SUPER_ADMIN, hashed recovery codes, step-up authentication for sensitive actions, and bypass/replay/recovery tests.
 2. **Email verification missing:** add single-use, hashed, expiring verification tokens, resend throttling, generic responses and an unverified account state.
-3. **Rate limiting is process-local:** current Express in-memory counters do not coordinate across instances. Add shared PostgreSQL-backed throttling for login, registration, password reset, OTP, payment initiation and sensitive admin mutations; apply account and IP dimensions safely.
+3. **Rate limiting partially remediated:** this branch adds shared PostgreSQL fixed-window throttling for authentication routes. Apply migration 023 before deployment. Extend the shared limiter to scheme-payment initiation and sensitive admin mutations; add account dimensions, cleanup/retention and multi-instance integration tests.
 4. **Standard payment webhook is not atomic:** in \`server/src/commerce.ts\`, duplicate-event lookup, capture/inventory transaction and event insertion are separate. Reserve the unique event ID and apply payment/order/inventory state in one transaction with row locks; test concurrent duplicates and out-of-order delivery.
 5. **Audit trail partially implemented:** this branch adds an append-only `security_audit_events` table, mutation-rejection trigger, allowlisted metadata writer and payment-captured audit event. Extend coverage to auth, role/scope changes, PAN access, member exports, scheme edits, refunds/reconciliation and privileged actions. Include actor, action, target, timestamp, request ID and safe metadata. Never log passwords, bearer tokens, PAN, OTPs, API keys, webhook secrets or full payment payloads.
 6. **Browser policy incomplete:** Cloudflare \`_headers\` has no explicit CSP or HSTS. Inventory inline scripts/styles and third-party origins; deploy CSP report-only, resolve violations, then enforce. Add HSTS only after every relevant subdomain is HTTPS-only. Do not guess a CSP that breaks Razorpay or current pages.
