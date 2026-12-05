@@ -6,7 +6,6 @@ import {z} from "zod";
 import nodemailer from "nodemailer";
 import {digestToken,requireAuthenticated,requireRole} from "./access.js";
 import {issueJwt,newJti,JWT_MAX_AGE_SECONDS} from "./jwt.js";
-import {writeAuditEvent} from "./audit.js";
 const scrypt=promisify(scryptCb);
 const credentials=z.object({email:z.string().email().max(254).transform(v=>v.toLowerCase()),password:z.string().min(12).max(128)}).strict();
 const emailInput=z.object({email:z.string().email().max(254).transform(v=>v.toLowerCase())});
