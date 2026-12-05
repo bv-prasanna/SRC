@@ -40,7 +40,7 @@ This is source-code implementation status, not production certification. CI and 
 ### Gate B — identity and privileged access
 - [x] TOTP MFA enrollment and login challenge for ADMIN and SUPER_ADMIN.
 - [x] AES-256-GCM encrypted TOTP seeds and hashed, single-use recovery codes.
-- [x] MFA replay protection, recovery-code rotation and audit events.
+- [x] MFA replay protection, recovery-code rotation, audited break-glass Super Admin reset CLI and audit events.
 - [x] New customer email verification with one-time, expiring token and resend API.
 - [ ] Configure mail delivery and test verification email end to end.
 - [ ] Enroll every existing administrator and store recovery codes securely.
