@@ -87,7 +87,7 @@ export function identityRouter(db:Pool){
  r.post("/api/auth/login",async(req,res)=>{
   const v=credentials.safeParse(req.body);if(!v.success){res.status(401).json({error:"Invalid credentials"});return}
   try{
-   const q=await db.query("SELECT id,email,role,password_hash,email_verified_at FROM app_users WHERE email=$1 AND active=true",[v.data.email]);
+   const q=await db.query("SELECT id,email,role,password_hash,email_verified_at,mfa_enabled FROM app_users WHERE email=$1 AND active=true",[v.data.email]);
    const u=q.rows[0];
    if(!u||!await verifyPassword(v.data.password,u.password_hash)){res.status(401).json({error:"Invalid credentials"});return}
    if(!u.email_verified_at){res.status(403).json({error:"Verify your email before signing in",code:"EMAIL_VERIFICATION_REQUIRED"});return}
