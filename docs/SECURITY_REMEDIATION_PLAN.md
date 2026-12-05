@@ -52,7 +52,8 @@ This is source-code implementation status, not production certification. CI and 
 ### Gate C — abuse prevention and audit coverage
 - [x] Shared PostgreSQL fixed-window rate limiting for auth and password recovery.
 - [x] Shared throttling for MFA, scheme-payment, admin and staff route groups.
-- [ ] Multi-instance tests, account/IP combination controls, cleanup and route-specific tuning.
+- [ ] Multi-instance tests, account/IP combination controls and route-specific tuning.
+- [x] Explicit safe cleanup command for expired sessions, reset/verification tokens, MFA challenges, rate-limit buckets and 90-day CSP reports; append-only audit events are retained.
 - [ ] Audit role/scope changes, KYC/PAN access, exports, scheme changes, refunds and privileged actions.
 - [ ] Verify secrets, PAN, OTPs, passwords and bearer tokens never enter logs or audit metadata.
 
