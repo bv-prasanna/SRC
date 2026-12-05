@@ -1,7 +1,7 @@
 -- Email verification for newly registered accounts. Existing accounts remain verified
 -- to avoid unexpectedly locking out established customers and administrators.
 ALTER TABLE app_users
- ADD COLUMN IF NOT EXISTS email_verified_at timestamptz DEFAULT now();
+ ADD COLUMN IF NOT EXISTS email_verified_at timestamptz;
 UPDATE app_users SET email_verified_at=now() WHERE email_verified_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS email_verification_tokens (
