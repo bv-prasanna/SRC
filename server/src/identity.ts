@@ -6,6 +6,7 @@ import {z} from "zod";
 import nodemailer from "nodemailer";
 import {digestToken,requireAuthenticated,requireRole} from "./access.js";
 import {issueJwt,newJti,JWT_MAX_AGE_SECONDS} from "./jwt.js";
+import {writeAuditEvent} from "./audit.js";
 const scrypt=promisify(scryptCb);
 const credentials=z.object({email:z.string().email().max(254).transform(v=>v.toLowerCase()),password:z.string().min(12).max(128)}).strict();
 const emailInput=z.object({email:z.string().email().max(254).transform(v=>v.toLowerCase())});
@@ -54,6 +55,7 @@ export function identityRouter(db:Pool){
    const user=await client.query("INSERT INTO app_users(email,password_hash,role,email_verified_at) VALUES($1,$2,'CUSTOMER',NULL) RETURNING id",[v.data.email,hash]);
    const token=randomBytes(32).toString("hex"),tokenHash=digestToken(token);
    await client.query("INSERT INTO email_verification_tokens(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '24 hours')",[tokenHash,user.rows[0].id]);
+   await writeAuditEvent(client,{actorUserId:user.rows[0].id,action:"account.registered",targetType:"user",targetId:user.rows[0].id});
    await client.query("COMMIT");
    try{await sendVerification(v.data.email,token)}
    catch{
@@ -100,8 +102,8 @@ export function identityRouter(db:Pool){
   try{
    const q=await db.query("SELECT id,email,role,password_hash,email_verified_at,mfa_enabled FROM app_users WHERE email=$1 AND active=true",[v.data.email]);
    const u=q.rows[0];
-   if(!u||!await verifyPassword(v.data.password,u.password_hash)){res.status(401).json({error:"Invalid credentials"});return}
-   if(!u.email_verified_at){res.status(403).json({error:"Verify your email before signing in",code:"EMAIL_VERIFICATION_REQUIRED"});return}
+   if(!u||!await verifyPassword(v.data.password,u.password_hash)){await db.query("INSERT INTO security_audit_events(actor_user_id,action,target_type,metadata) VALUES(NULL,'auth.login_failed','authentication',jsonb_build_object('reasonCode','INVALID_CREDENTIALS'))");res.status(401).json({error:"Invalid credentials"});return}
+   if(!u.email_verified_at){await db.query("INSERT INTO security_audit_events(actor_user_id,action,target_type,target_id,metadata) VALUES($1,'auth.login_blocked_unverified','user',$1,'{}'::jsonb)",[u.id]);res.status(403).json({error:"Verify your email before signing in",code:"EMAIL_VERIFICATION_REQUIRED"});return}
    if(["ADMIN","SUPER_ADMIN"].includes(u.role)){
     if(!u.mfa_enabled&&process.env.SRC_ADMIN_MFA_REQUIRED==="true"){res.status(403).json({error:"Administrator MFA enrollment is required before sign-in",code:"MFA_ENROLLMENT_REQUIRED"});return}
     if(u.mfa_enabled){
